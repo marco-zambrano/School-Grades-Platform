@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { auth, signIn, signOut } from "@/auth";
 import { seedCourseGradebooks } from "@/lib/bootstrap-course";
 import { parseGradeInput } from "@/lib/grades";
+import { DEFAULT_INSTITUTION } from "@/lib/institution";
 import { prisma } from "@/lib/prisma";
 import {
   APORTE_TYPES,
@@ -19,6 +20,11 @@ import {
 } from "@/lib/subjects";
 
 export type ActionState = { error?: string };
+
+/** Los cursos y las nóminas salen en el menú: se refresca toda la app. */
+function refreshApp() {
+  revalidatePath("/(app)", "layout");
+}
 
 async function teacherId() {
   const session = await auth();
@@ -87,8 +93,8 @@ export async function createSchoolYear(formData: FormData) {
   } catch {
     return { error: "Ese año lectivo ya existe en su cuenta." };
   }
-  revalidatePath("/");
-  redirect("/");
+  refreshApp();
+  redirect("/cursos/nuevo");
 }
 
 export async function updateSchoolYear(yearId: string, formData: FormData) {
@@ -107,37 +113,67 @@ export async function updateSchoolYear(yearId: string, formData: FormData) {
   } catch {
     return { error: "Ya existe otro año lectivo con esa etiqueta." };
   }
-  revalidatePath("/");
+  refreshApp();
   return { ok: true };
+}
+
+/** Busca el año del docente o crea uno con los datos de la institución ya usados. */
+async function findOrCreateYear(teacher: string, yearId: string, newLabel: string) {
+  if (!newLabel) {
+    return prisma.schoolYear.findFirst({ where: { id: yearId, teacherId: teacher } });
+  }
+  const existing = await prisma.schoolYear.findFirst({
+    where: { teacherId: teacher, label: newLabel },
+  });
+  if (existing) return existing;
+  const latest = await prisma.schoolYear.findFirst({
+    where: { teacherId: teacher },
+    orderBy: { label: "desc" },
+  });
+  const { institutionName, amieCode, district, principalName, jornada } =
+    latest ?? DEFAULT_INSTITUTION;
+  return prisma.schoolYear.create({
+    data: {
+      teacherId: teacher,
+      label: newLabel,
+      institutionName,
+      amieCode,
+      district,
+      principalName,
+      jornada,
+    },
+  });
 }
 
 export async function createCourse(formData: FormData) {
   const id = await teacherId();
   const schoolYearId = String(formData.get("schoolYearId") ?? "");
+  const newYear = String(formData.get("newYear") ?? "").trim();
   const gradeLabel = String(formData.get("gradeLabel") ?? "").trim();
   const parallel = String(formData.get("parallel") ?? "").trim().toUpperCase();
   const requestedSubnivel = String(formData.get("subnivel") ?? "").trim();
-  if (!schoolYearId || !gradeLabel || !parallel) {
-    return { error: "Elija el año y complete grado y paralelo." };
+  if (!schoolYearId && !newYear) {
+    return { error: "Escriba el año lectivo, por ejemplo 2026-2027." };
+  }
+  if (!gradeLabel || !parallel) {
+    return { error: "Elija el grado y el paralelo." };
   }
   const subnivel = isSubnivel(requestedSubnivel)
     ? requestedSubnivel
     : (subnivelForGrade(gradeLabel) ?? "BASICA_MEDIA");
-  const year = await prisma.schoolYear.findFirst({
-    where: { id: schoolYearId, teacherId: id },
-  });
+  const year = await findOrCreateYear(id, schoolYearId, newYear);
   if (!year) return { error: "No se encontró ese año lectivo." };
   let course;
   try {
     course = await prisma.course.create({
-      data: { schoolYearId, gradeLabel, parallel, subnivel },
+      data: { schoolYearId: year.id, gradeLabel, parallel, subnivel },
     });
   } catch {
     return { error: "Ese curso ya existe en el año lectivo seleccionado." };
   }
   await seedCourseGradebooks(course.id);
-  revalidatePath("/");
-  redirect(`/cursos/${course.id}`);
+  refreshApp();
+  redirect(`/cursos/${course.id}/estudiantes`);
 }
 
 export async function addStudent(courseId: string, formData: FormData) {
@@ -153,7 +189,8 @@ export async function addStudent(courseId: string, formData: FormData) {
   await prisma.student.create({
     data: { courseId, fullName, sortOrder: nextOrder },
   });
-  revalidatePath(`/cursos/${courseId}`);
+  refreshApp();
+  return { ok: true, added: 1 };
 }
 
 export async function deleteStudent(studentId: string) {
@@ -163,7 +200,7 @@ export async function deleteStudent(studentId: string) {
   });
   if (!student) return;
   await prisma.student.delete({ where: { id: studentId } });
-  revalidatePath(`/cursos/${student.courseId}`);
+  refreshApp();
 }
 
 export async function addActivity(
@@ -189,9 +226,9 @@ export async function addActivity(
     APORTE_TYPES.includes(a.type as ActivityType),
   );
   const maxOrder = aportes.reduce((m, a) => Math.max(m, a.sortOrder), -1);
-  await prisma.activity.create({
+  const activity = await prisma.activity.create({
     data: {
-      subjectGradebookId,
+      subjectGradebookId: book.id,
       name,
       type,
       sortOrder: maxOrder + 1,
@@ -201,6 +238,7 @@ export async function addActivity(
   revalidatePath(
     `/cursos/${book.trimester.courseId}/trimestres/${book.trimester.number}/${book.subjectCode}`,
   );
+  return { ok: true, id: activity.id };
 }
 
 export async function deleteActivity(activityId: string) {
@@ -305,8 +343,7 @@ export async function updateCourseSettings(
   } catch {
     return { error: "Ya existe otro curso con ese grado y paralelo." };
   }
-  revalidatePath("/");
-  revalidatePath(`/cursos/${courseId}`);
+  refreshApp();
   return { ok: true };
 }
 
@@ -334,7 +371,7 @@ export async function addStudentsBulk(courseId: string, formData: FormData) {
       sortOrder: order++,
     })),
   });
-  revalidatePath(`/cursos/${courseId}`);
+  refreshApp();
   return { ok: true, added: names.length };
 }
 

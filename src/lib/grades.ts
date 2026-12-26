@@ -239,14 +239,29 @@ export function missingAportes(
   return Math.max(0, subjectMinAportes(subjectCode) - aportesCount(activities));
 }
 
+/** Nota con dos decimales y coma, como se escribe en Ecuador. */
 export function formatGrade(value: number | null | undefined): string {
   if (value === null || value === undefined) return "—";
-  return value.toFixed(2);
+  return value.toFixed(2).replace(".", ",");
 }
 
-export function formatGradeOrBlank(value: number | null | undefined): string {
-  if (value === null || value === undefined) return "";
-  return value.toFixed(2);
+/** Texto editable de una nota guardada: 8.5 → "8,5". */
+export function gradeToRaw(value: number | null | undefined): string {
+  return value === null || value === undefined ? "" : String(value).replace(".", ",");
+}
+
+/** Deja solo dígitos y una coma con dos decimales: "8.567" → "8,56". */
+export function cleanGradeInput(raw: string): string {
+  const [whole, ...rest] = raw.replaceAll(".", ",").replace(/[^0-9,]/g, "").split(",");
+  const digits = whole.slice(0, 3);
+  if (rest.length === 0) return digits;
+  return `${digits || "0"},${rest.join("").slice(0, 2)}`;
+}
+
+/** Corrección probable cuando se olvida la coma: "85" → "8,5". */
+export function suggestGrade(raw: string): string | null {
+  if (!/^[1-9]\d{1,2}$/.test(raw) || Number(raw) <= 10) return null;
+  return raw === "100" ? "10" : `${raw[0]},${raw.slice(1)}`;
 }
 
 export function summarizeStudent(

@@ -20,6 +20,10 @@ import {
   summarizeStudent,
   type ActivityScore,
   type SkillMarks,
+  cleanGradeInput,
+  formatGrade,
+  gradeToRaw,
+  suggestGrade,
 } from "./grades";
 import { SKILLS, SOCIAL_SKILL_FIELDS, type SkillField } from "./subjects";
 
@@ -352,5 +356,30 @@ describe("asistencia y mínimos por materia", () => {
     assert.equal(missingAportes(aportes, "LENGUA"), 7);
     assert.equal(missingAportes(aportes, "CIENCIAS"), 3);
     assert.equal(missingAportes(aportes, "INGLES"), 1);
+  });
+});
+
+describe("escritura de notas", () => {
+  it("muestra las notas con coma", () => {
+    assert.equal(formatGrade(8.5), "8,50");
+    assert.equal(formatGrade(null), "—");
+    assert.equal(gradeToRaw(8.5), "8,5");
+    assert.equal(gradeToRaw(undefined), "");
+  });
+
+  it("limpia lo que se escribe", () => {
+    assert.equal(cleanGradeInput("8.567"), "8,56");
+    assert.equal(cleanGradeInput(","), "0,");
+    assert.equal(cleanGradeInput("8a,5"), "8,5");
+    assert.equal(cleanGradeInput(""), "");
+  });
+
+  it("sugiere la coma olvidada y nunca una nota fuera de rango", () => {
+    assert.equal(suggestGrade("85"), "8,5");
+    assert.equal(suggestGrade("857"), "8,57");
+    assert.equal(suggestGrade("100"), "10");
+    assert.equal(suggestGrade("10"), null);
+    assert.equal(suggestGrade("10,5"), null);
+    assert.equal(suggestGrade("05"), null);
   });
 });

@@ -1,53 +1,114 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { loginTeacher, registerTeacher, type ActionState } from "@/app/actions";
-import { Button, Field } from "./ui";
+import { DEMO_ACCOUNT } from "@/lib/demo";
+import { Button, Field, FormError, Panel } from "./ui";
+
+function PasswordField({
+  label,
+  ...props
+}: React.ComponentProps<"input"> & { label: string }) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div>
+      <label htmlFor="password" className="mb-1.5 block font-medium">
+        {label}
+      </label>
+      <div className="flex gap-2">
+        <input
+          {...props}
+          id="password"
+          name="password"
+          type={visible ? "text" : "password"}
+          required
+          className="field min-w-0 flex-1"
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          aria-pressed={visible}
+          onClick={() => setVisible(!visible)}
+        >
+          {visible ? "Ocultar" : "Ver"}
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 export function LoginForm() {
-  const [state, formAction] = useActionState<ActionState, FormData>(
-    async (_prev, formData) => {
-      return (await loginTeacher(formData)) ?? {};
-    },
+  const [state, formAction, pending] = useActionState<ActionState, FormData>(
+    async (_prev, formData) => (await loginTeacher(formData)) ?? {},
     {},
   );
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
   return (
-    <form action={formAction} className="space-y-4">
-      <Field label="Correo" name="email" type="email" required />
-      <Field label="Contraseña" name="password" type="password" required />
-      {state?.error ? (
-        <p className="text-danger text-sm font-semibold">{state.error}</p>
-      ) : null}
-      <Button type="submit" className="w-full">
+    <form action={formAction} className="flex flex-col gap-5">
+      <Field
+        label="Correo"
+        name="email"
+        type="email"
+        required
+        autoComplete="email"
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+      />
+      <PasswordField
+        label="Contraseña"
+        autoComplete="current-password"
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+      />
+      <FormError>{state.error}</FormError>
+      <Button type="submit" large disabled={pending}>
         Entrar
       </Button>
+      {process.env.NODE_ENV === "development" ? (
+        <Panel className="flex flex-wrap items-center justify-between gap-3 !p-4">
+          <div>
+            <h2 className="text-base">Cuenta demo</h2>
+            <p className="text-sm text-soft">
+              {DEMO_ACCOUNT.email}
+              <br />
+              {DEMO_ACCOUNT.password}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setEmail(DEMO_ACCOUNT.email);
+              setPassword(DEMO_ACCOUNT.password);
+            }}
+          >
+            Rellenar
+          </Button>
+        </Panel>
+      ) : null}
     </form>
   );
 }
 
 export function RegisterForm() {
-  const [state, formAction] = useActionState<ActionState, FormData>(
-    async (_prev, formData) => {
-      return (await registerTeacher(formData)) ?? {};
-    },
+  const [state, formAction, pending] = useActionState<ActionState, FormData>(
+    async (_prev, formData) => (await registerTeacher(formData)) ?? {},
     {},
   );
 
   return (
-    <form action={formAction} className="space-y-4">
-      <Field label="Su nombre" name="name" required placeholder="Ej. María Pérez" />
-      <Field label="Correo" name="email" type="email" required />
-      <Field
+    <form action={formAction} className="flex flex-col gap-5">
+      <Field label="Su nombre" name="name" required autoComplete="name" />
+      <Field label="Correo" name="email" type="email" required autoComplete="email" />
+      <PasswordField
         label="Contraseña (mínimo 6 caracteres)"
-        name="password"
-        type="password"
-        required
+        autoComplete="new-password"
+        minLength={6}
       />
-      {state?.error ? (
-        <p className="text-danger text-sm font-semibold">{state.error}</p>
-      ) : null}
-      <Button type="submit" className="w-full">
+      <FormError>{state.error}</FormError>
+      <Button type="submit" large disabled={pending}>
         Crear mi cuenta
       </Button>
     </form>

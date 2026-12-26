@@ -1,107 +1,194 @@
+import { formatGrade, letterEquivalencia } from "@/lib/grades";
+import type { StudentReport, TrimesterReport } from "@/lib/reports";
 import {
   SKILLS,
   SKILL_MARK_VALUES,
+  gradeName,
   trimesterLabel,
   trimesterOrdinal,
   type SkillMark,
+  type Subnivel,
 } from "@/lib/subjects";
-import { letterEquivalencia } from "@/lib/grades";
-import type { StudentReport, TrimesterReport } from "@/lib/reports";
 
-function gradeText(
-  value: number | null,
-  letter: string | null,
-  subnivel: string,
-) {
-  if (subnivel === "BASICA_ELEMENTAL") return letter ?? "";
-  return value === null ? "" : value.toFixed(2);
+function gradeText(value: number | null, letter: string | null, subnivel: Subnivel) {
+  if (subnivel === "BASICA_ELEMENTAL") return letter ?? "—";
+  return formatGrade(value);
 }
 
-function SheetHeader({
-  report,
-  title,
-}: {
-  report: StudentReport;
-  title: string;
-}) {
-  const { schoolYear, course, student } = report;
+function Paper({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <header className="text-center">
-      {schoolYear.institutionName ? (
-        <p className="text-sm font-semibold uppercase leading-tight">
-          {schoolYear.institutionName}
-        </p>
-      ) : null}
-      <p className="text-muted mt-0.5 text-xs">
-        {[
-          schoolYear.amieCode ? `Código AMIE: ${schoolYear.amieCode}` : "",
-          schoolYear.district,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      <h2 className="mt-4 text-sm font-bold uppercase tracking-wide">{title}</h2>
-      <dl className="mt-4 grid gap-x-6 gap-y-1 text-left text-xs sm:grid-cols-2">
-        <div className="sm:col-span-2 flex gap-2">
-          <dt className="font-semibold">Estudiante:</dt>
-          <dd className="uppercase">{student.fullName}</dd>
-        </div>
-        <div className="flex gap-2">
-          <dt className="font-semibold">Año básico:</dt>
-          <dd>{course.gradeLabel}</dd>
-        </div>
-        <div className="flex gap-2">
-          <dt className="font-semibold">Paralelo:</dt>
-          <dd>&ldquo;{course.parallel}&rdquo;</dd>
-        </div>
-        <div className="flex gap-2">
-          <dt className="font-semibold">Año lectivo:</dt>
-          <dd>{schoolYear.label}</dd>
-        </div>
-        {schoolYear.jornada ? (
-          <div className="flex gap-2">
-            <dt className="font-semibold">Jornada:</dt>
-            <dd>{schoolYear.jornada}</dd>
+    <article
+      aria-label={label}
+      className="paper mx-auto flex w-full max-w-[46rem] flex-col gap-7 p-5 sm:p-10 print:gap-5"
+    >
+      {children}
+    </article>
+  );
+}
+
+function SheetHeader({ report, title }: { report: StudentReport; title: string }) {
+  const { schoolYear, course, student } = report;
+  const place = [schoolYear.amieCode ? `Código AMIE ${schoolYear.amieCode}` : "", schoolYear.district]
+    .filter(Boolean)
+    .join(", ");
+  const details = [
+    ["Año básico", gradeName(course.gradeLabel)],
+    ["Paralelo", course.parallel],
+    ["Jornada", gradeName(schoolYear.jornada)],
+    ["Año lectivo", schoolYear.label],
+  ].filter(([, value]) => value);
+
+  return (
+    <header className="flex flex-col gap-5">
+      <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 text-sm">
+        <strong className="font-semibold">{schoolYear.institutionName}</strong>
+        <span className="text-soft">{place}</span>
+      </div>
+      <div>
+        <p className="text-soft">{title}</p>
+        <h2 className="text-[1.9rem] leading-tight tracking-tight">{student.fullName}</h2>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4 print:grid-cols-4">
+        {details.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-sm text-soft">{label}</dt>
+            <dd className="font-medium">{value}</dd>
           </div>
-        ) : null}
+        ))}
       </dl>
     </header>
   );
 }
 
 function Signatures({ report }: { report: StudentReport }) {
+  const people = [
+    [report.teacherName, "Docente"],
+    [report.schoolYear.principalName, "Máxima autoridad"],
+  ];
   return (
-    <div className="avoid-break mt-10 grid gap-8 text-center text-xs sm:grid-cols-2">
-      <div>
-        <p className="border-t pt-1.5 font-semibold">{report.teacherName}</p>
-        <p className="text-muted">Docente</p>
-      </div>
-      <div>
-        <p className="border-t pt-1.5 font-semibold">
-          {report.schoolYear.principalName || " "}
-        </p>
-        <p className="text-muted">Máxima autoridad</p>
-      </div>
+    <div className="avoid-break grid grid-cols-2 gap-10 pt-14 text-sm">
+      {people.map(([name, role]) => (
+        <div key={role} className="border-t border-edge pt-1.5">
+          <p className="min-h-[1.4em] font-medium">{name}</p>
+          <p className="text-soft">{role}</p>
+        </div>
+      ))}
     </div>
   );
 }
 
-function SubSection({
-  title,
-  children,
-  className = "",
-}: {
-  title: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
+function SheetSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className={`avoid-break ${className}`}>
-      <h3 className="app-card-muted border px-3 py-1.5 text-[0.7rem] font-bold uppercase tracking-wide">
-        {title}
-      </h3>
+    <section className="avoid-break">
+      <h3 className="mb-1.5">{title}</h3>
       {children}
     </section>
+  );
+}
+
+type Cell = string | number;
+
+/** Tabla sencilla: la primera columna a la izquierda y las demás centradas. */
+function SheetTable({ head, rows }: { head?: Cell[]; rows: Cell[][] }) {
+  return (
+    <table className="table text-sm">
+      {head ? (
+        <thead>
+          <tr>
+            {head.map((cell, index) => (
+              <th key={index} scope="col" className={index === 0 ? "!pl-0 !text-left" : ""}>
+                {cell}
+              </th>
+            ))}
+          </tr>
+        </thead>
+      ) : null}
+      <tbody>
+        {rows.map(([name, ...cells]) => (
+          <tr key={name}>
+            <th scope="row" className="!pl-0 !text-left !font-normal">
+              {name}
+            </th>
+            {cells.map((cell, index) => (
+              <td key={index} className="font-medium">
+                {cell}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function SubjectsTable({
+  trimester,
+  subnivel,
+}: {
+  trimester: TrimesterReport;
+  subnivel: Subnivel;
+}) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="table text-sm sm:text-base">
+        <thead>
+          <tr>
+            <th scope="col" className="!pl-0 !text-left">
+              Asignatura
+            </th>
+            <th scope="col" className="!text-right">
+              Calificación
+            </th>
+            <th scope="col" className="w-[45%] !pl-3 !text-left sm:!pl-8">
+              Equivalencia
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {trimester.subjects.map((subject) => (
+            <tr key={subject.code}>
+              <th scope="row" className="!pl-0 !text-left !font-normal">
+                {subject.name}
+              </th>
+              <td className="!text-right font-semibold">
+                {gradeText(subject.average, subject.letter, subnivel)}
+              </td>
+              <td className="!pl-3 sm:!pl-8 !text-left leading-tight text-soft">{subject.equivalencia}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" className="!pl-0 !text-left">
+              Promedio
+            </th>
+            <td className="!text-right text-lg">
+              {gradeText(trimester.average, trimester.averageLetter, subnivel)}
+            </td>
+            <td className="!pl-3 sm:!pl-8 !text-left leading-tight">{trimester.equivalencia}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
+const trimesterTitle = (number: number) =>
+  `Informe de calificaciones, ${trimesterOrdinal(number).toLowerCase()} trimestre`;
+
+/** Encabezado y notas, sin asistencia ni firmas: la muestra de la entrada. */
+export function SampleSheet({
+  report,
+  trimester,
+}: {
+  report: StudentReport;
+  trimester: TrimesterReport;
+}) {
+  return (
+    <Paper label="Ejemplo de una libreta">
+      <SheetHeader report={report} title={trimesterTitle(trimester.number)} />
+      <SubjectsTable trimester={trimester} subnivel={report.course.subnivel} />
+    </Paper>
   );
 }
 
@@ -112,379 +199,205 @@ export function TrimesterSheet({
   report: StudentReport;
   trimester: TrimesterReport;
 }) {
-  const { subnivel } = report.course;
   const { asistencia, acompanamiento } = trimester;
 
   return (
-    <article className="print-sheet app-card mx-auto max-w-3xl rounded-2xl p-6 sm:p-8">
-      <SheetHeader
-        report={report}
-        title={`Informe de calificaciones del ${trimesterOrdinal(
-          trimester.number,
-        ).toLowerCase()} trimestre`}
-      />
+    <Paper label={`Libreta de ${report.student.fullName}`}>
+      <SheetHeader report={report} title={trimesterTitle(trimester.number)} />
+      <SubjectsTable trimester={trimester} subnivel={report.course.subnivel} />
 
-      <table className="mt-6 w-full border-collapse text-xs">
-        <thead>
-          <tr className="app-card-muted">
-            <th className="border px-3 py-2 text-left font-semibold">
-              Asignaturas
-            </th>
-            <th className="border px-3 py-2 text-center font-semibold">
-              Calificación
-            </th>
-            <th className="border px-3 py-2 text-left font-semibold">
-              Equivalencia
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {trimester.subjects.map((subject) => (
-            <tr key={subject.code}>
-              <td className="border px-3 py-1.5">{subject.name}</td>
-              <td className="border px-3 py-1.5 text-center font-semibold tabular-nums">
-                {gradeText(subject.average, subject.letter, subnivel)}
-              </td>
-              <td className="border px-3 py-1.5">{subject.equivalencia}</td>
-            </tr>
-          ))}
-          <tr className="app-card-muted font-semibold">
-            <td className="border px-3 py-1.5">Promedio</td>
-            <td className="border px-3 py-1.5 text-center tabular-nums">
-              {gradeText(trimester.average, trimester.averageLetter, subnivel)}
-            </td>
-            <td className="border px-3 py-1.5 font-normal">
-              {trimester.equivalencia}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div className="grid gap-7 sm:grid-cols-2 sm:gap-10 print:grid-cols-2 print:gap-8">
+        <SheetSection title="Acompañamiento integral">
+          <SheetTable
+            head={["Habilidad", "Registro", "Valor"]}
+            rows={[
+              ...SKILLS.map((skill) => {
+                const mark = acompanamiento.marks[skill.field];
+                return [
+                  skill.name,
+                  mark ?? "—",
+                  mark ? SKILL_MARK_VALUES[mark as SkillMark] : "—",
+                ];
+              }),
+              ["Total", acompanamiento.letter ?? "—", acompanamiento.total ?? "—"],
+            ]}
+          />
+          {acompanamiento.equivalencia ? (
+            <p className="mt-1.5 text-sm text-soft">{acompanamiento.equivalencia}</p>
+          ) : null}
+        </SheetSection>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-2">
-        <SubSection title="Acompañamiento integral">
-          <table className="w-full border-collapse text-xs">
-            <thead>
-              <tr className="app-card-muted">
-                <th className="border px-2 py-1.5 text-left font-semibold">
-                  Habilidad
-                </th>
-                <th className="border px-2 py-1.5 text-center font-semibold">
-                  Registro
-                </th>
-                <th className="border px-2 py-1.5 text-center font-semibold">
-                  Valor
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {SKILLS.map((skill) => {
-                const mark = acompanamiento.marks[skill.field] ?? null;
-                return (
-                  <tr key={skill.field}>
-                    <td className="border px-2 py-1">{skill.name}</td>
-                    <td className="border px-2 py-1 text-center font-semibold">
-                      {mark ?? ""}
-                    </td>
-                    <td className="border px-2 py-1 text-center tabular-nums">
-                      {mark ? SKILL_MARK_VALUES[mark as SkillMark] : ""}
-                    </td>
-                  </tr>
-                );
-              })}
-              <tr className="app-card-muted font-semibold">
-                <td className="border px-2 py-1">Total</td>
-                <td className="border px-2 py-1" />
-                <td className="border px-2 py-1 text-center tabular-nums">
-                  {acompanamiento.total ?? ""}
-                </td>
-              </tr>
-              <tr className="app-card-muted font-semibold">
-                <td className="border px-2 py-1">Equivalencia</td>
-                <td className="border px-2 py-1 text-center">
-                  {acompanamiento.letter ?? ""}
-                </td>
-                <td className="border px-2 py-1 text-center text-[0.65rem] font-normal">
-                  {acompanamiento.equivalencia}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </SubSection>
-
-        <div className="grid gap-5">
-          <SubSection title="Comportamiento descriptivo">
-            <p className="border border-t-0 px-3 py-2 text-xs leading-relaxed">
-              {acompanamiento.descriptivo || " "}
-            </p>
-          </SubSection>
-
-          <SubSection title="Asistencia">
-            <table className="w-full border-collapse border-t-0 text-xs">
-              <tbody>
-                <tr>
-                  <td className="border px-3 py-1">Días asistidos</td>
-                  <td className="border px-3 py-1 text-center tabular-nums">
-                    {asistencia.diasAsistidos ?? ""}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="border px-3 py-1">Faltas justificadas</td>
-                  <td className="border px-3 py-1 text-center tabular-nums">
-                    {asistencia.faltasJustificadas}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="border px-3 py-1">Faltas injustificadas</td>
-                  <td className="border px-3 py-1 text-center tabular-nums">
-                    {asistencia.faltasInjustificadas}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="border px-3 py-1">Atrasos</td>
-                  <td className="border px-3 py-1 text-center tabular-nums">
-                    {asistencia.atrasos}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </SubSection>
-
-          <SubSection title="Asignaturas cualitativas">
-            <table className="w-full border-collapse border-t-0 text-xs">
-              <tbody>
-                <tr>
-                  <td className="border px-3 py-1">Animación a la lectura</td>
-                  <td className="border px-3 py-1 text-center font-semibold">
-                    {trimester.animacionLectura ?? ""}
-                  </td>
-                  <td className="border px-3 py-1 text-[0.65rem]">
-                    {letterEquivalencia(trimester.animacionLectura)}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="border px-3 py-1">Computación</td>
-                  <td className="border px-3 py-1 text-center font-semibold">
-                    {trimester.computacion ?? ""}
-                  </td>
-                  <td className="border px-3 py-1 text-[0.65rem]">
-                    {letterEquivalencia(trimester.computacion)}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </SubSection>
+        <div className="flex flex-col gap-6 print:gap-4">
+          <SheetSection title="Asistencia">
+            <SheetTable
+              rows={[
+                ["Días asistidos", asistencia.diasAsistidos ?? "—"],
+                ["Faltas justificadas", asistencia.faltasJustificadas],
+                ["Faltas injustificadas", asistencia.faltasInjustificadas],
+                ["Atrasos", asistencia.atrasos],
+              ]}
+            />
+          </SheetSection>
+          <SheetSection title="Asignaturas cualitativas">
+            <SheetTable
+              rows={[
+                [
+                  "Animación a la lectura",
+                  trimester.animacionLectura ?? "—",
+                  letterEquivalencia(trimester.animacionLectura),
+                ],
+                [
+                  "Computación",
+                  trimester.computacion ?? "—",
+                  letterEquivalencia(trimester.computacion),
+                ],
+              ]}
+            />
+          </SheetSection>
+          <SheetSection title="Comportamiento">
+            <p className="text-sm">{acompanamiento.descriptivo || "—"}</p>
+          </SheetSection>
         </div>
       </div>
 
-      <SubSection title="Observaciones" className="mt-5">
-        <p className="min-h-16 border border-t-0 px-3 py-2 text-xs leading-relaxed">
-          {trimester.observaciones || " "}
-        </p>
-      </SubSection>
+      <SheetSection title="Observaciones">
+        <p className="min-h-12 text-sm">{trimester.observaciones || "—"}</p>
+      </SheetSection>
 
       <Signatures report={report} />
-    </article>
+    </Paper>
   );
 }
 
 export function AnnualSheet({ report }: { report: StudentReport }) {
   const { subnivel } = report.course;
   const { annual, trimesters } = report;
+  const shortHead = trimesters.map((trimester) => `T${trimester.number}`);
 
   return (
-    <article className="print-sheet app-card mx-auto max-w-3xl rounded-2xl p-6 sm:p-8">
+    <Paper label={`Informe anual de ${report.student.fullName}`}>
       <SheetHeader report={report} title="Informe anual de aprendizajes" />
 
-      <table className="mt-6 w-full border-collapse text-xs">
-        <thead>
-          <tr className="app-card-muted">
-            <th className="border px-3 py-2 text-left font-semibold">
-              Asignaturas
-            </th>
-            {trimesters.map((trimester) => (
-              <th
-                key={trimester.number}
-                className="border px-2 py-2 text-center font-semibold"
-              >
-                {trimesterLabel(trimester.number)}
+      <div className="overflow-x-auto">
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col" className="!pl-0 !text-left">
+                Asignatura
               </th>
-            ))}
-            <th className="border px-2 py-2 text-center font-semibold">
-              Promedio
-            </th>
-            <th className="border px-3 py-2 text-left font-semibold">
-              Equivalencia
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {annual.subjects.map((subject) => (
-            <tr key={subject.code}>
-              <td className="border px-3 py-1.5">{subject.name}</td>
-              {subject.byTrimester.map((value, index) => (
-                <td
-                  key={index}
-                  className="border px-2 py-1.5 text-center tabular-nums"
-                >
-                  {gradeText(
-                    value,
-                    subnivel === "BASICA_ELEMENTAL"
-                      ? (trimesters[index]?.subjects.find(
-                          (s) => s.code === subject.code,
-                        )?.letter ?? null)
-                      : null,
-                    subnivel,
-                  )}
-                </td>
+              {trimesters.map((trimester) => (
+                <th key={trimester.number} scope="col">
+                  {trimesterLabel(trimester.number)}
+                </th>
               ))}
-              <td className="border px-2 py-1.5 text-center font-semibold tabular-nums">
-                {gradeText(subject.average, subject.letter, subnivel)}
-              </td>
-              <td className="border px-3 py-1.5">{subject.equivalencia}</td>
+              <th scope="col">Promedio</th>
+              <th scope="col" className="!pl-6 !text-left">
+                Equivalencia
+              </th>
             </tr>
-          ))}
-          <tr className="app-card-muted font-semibold">
-            <td className="border px-3 py-1.5">Promedio</td>
-            {trimesters.map((trimester) => (
-              <td
-                key={trimester.number}
-                className="border px-2 py-1.5 text-center tabular-nums"
-              >
-                {gradeText(trimester.average, trimester.averageLetter, subnivel)}
-              </td>
-            ))}
-            <td className="border px-2 py-1.5 text-center tabular-nums">
-              {gradeText(annual.average, annual.averageLetter, subnivel)}
-            </td>
-            <td className="border px-3 py-1.5 font-normal">
-              {annual.equivalencia}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div className="mt-6 grid gap-5 lg:grid-cols-2">
-        <SubSection title="Asignaturas cualitativas">
-          <table className="w-full border-collapse text-xs">
-            <thead>
-              <tr className="app-card-muted">
-                <th className="border px-2 py-1.5 text-left font-semibold">
-                  Asignatura
+          </thead>
+          <tbody>
+            {annual.subjects.map((subject, row) => (
+              <tr key={subject.code}>
+                <th scope="row" className="!pl-0 !text-left !font-normal">
+                  {subject.name}
                 </th>
                 {trimesters.map((trimester) => (
-                  <th
-                    key={trimester.number}
-                    className="border px-2 py-1.5 text-center font-semibold"
-                  >
-                    T{trimester.number}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td className="border px-2 py-1">Animación a la lectura</td>
-                {trimesters.map((trimester) => (
-                  <td
-                    key={trimester.number}
-                    className="border px-2 py-1 text-center font-semibold"
-                  >
-                    {trimester.animacionLectura ?? ""}
+                  <td key={trimester.number}>
+                    {gradeText(
+                      trimester.subjects[row].average,
+                      trimester.subjects[row].letter,
+                      subnivel,
+                    )}
                   </td>
                 ))}
-              </tr>
-              <tr>
-                <td className="border px-2 py-1">Acompañamiento integral</td>
-                {trimesters.map((trimester) => (
-                  <td
-                    key={trimester.number}
-                    className="border px-2 py-1 text-center font-semibold"
-                  >
-                    {trimester.acompanamiento.letter ?? ""}
-                  </td>
-                ))}
-              </tr>
-              <tr>
-                <td className="border px-2 py-1">Computación</td>
-                {trimesters.map((trimester) => (
-                  <td
-                    key={trimester.number}
-                    className="border px-2 py-1 text-center font-semibold"
-                  >
-                    {trimester.computacion ?? ""}
-                  </td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
-        </SubSection>
-
-        <SubSection title="Asistencia">
-          <table className="w-full border-collapse text-xs">
-            <thead>
-              <tr className="app-card-muted">
-                <th className="border px-2 py-1.5 text-left font-semibold" />
-                {trimesters.map((trimester) => (
-                  <th
-                    key={trimester.number}
-                    className="border px-2 py-1.5 text-center font-semibold"
-                  >
-                    T{trimester.number}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {(
-                [
-                  ["Días asistidos", "diasAsistidos"],
-                  ["Faltas justificadas", "faltasJustificadas"],
-                  ["Faltas injustificadas", "faltasInjustificadas"],
-                  ["Atrasos", "atrasos"],
-                ] as const
-              ).map(([label, key]) => (
-                <tr key={key}>
-                  <td className="border px-2 py-1">{label}</td>
-                  {trimesters.map((trimester) => (
-                    <td
-                      key={trimester.number}
-                      className="border px-2 py-1 text-center tabular-nums"
-                    >
-                      {trimester.asistencia[key] ?? ""}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </SubSection>
-      </div>
-
-      {annual.promoted && annual.nextGrade ? (
-        <p className="avoid-break mt-5 text-xs leading-relaxed">
-          Por lo tanto es promovido/a al <strong>{annual.nextGrade}</strong> año de
-          Educación General Básica.
-        </p>
-      ) : null}
-
-      <SubSection title="Observaciones" className="mt-5">
-        <table className="w-full border-collapse text-xs">
-          <tbody>
-            {trimesters.map((trimester) => (
-              <tr key={trimester.number}>
-                <td className="w-32 border px-2 py-1 font-semibold">
-                  {trimesterLabel(trimester.number)}
+                <td className="font-semibold">
+                  {gradeText(subject.average, subject.letter, subnivel)}
                 </td>
-                <td className="border px-2 py-1 leading-relaxed">
-                  {trimester.observaciones || " "}
+                <td className="!pl-6 !text-left text-sm leading-tight text-soft">
+                  {subject.equivalencia}
                 </td>
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" className="!pl-0 !text-left">
+                Promedio
+              </th>
+              {trimesters.map((trimester) => (
+                <td key={trimester.number}>
+                  {gradeText(trimester.average, trimester.averageLetter, subnivel)}
+                </td>
+              ))}
+              <td className="text-lg">
+                {gradeText(annual.average, annual.averageLetter, subnivel)}
+              </td>
+              <td className="!pl-6 !text-left text-sm leading-tight">{annual.equivalencia}</td>
+            </tr>
+          </tfoot>
         </table>
-      </SubSection>
+      </div>
+
+      <div className="grid gap-7 sm:grid-cols-2 sm:gap-10 print:grid-cols-2 print:gap-8">
+        <SheetSection title="Asignaturas cualitativas">
+          <SheetTable
+            head={["Asignatura", ...shortHead]}
+            rows={[
+              ["Animación a la lectura", ...trimesters.map((t) => t.animacionLectura ?? "—")],
+              [
+                "Acompañamiento integral",
+                ...trimesters.map((t) => t.acompanamiento.letter ?? "—"),
+              ],
+              ["Computación", ...trimesters.map((t) => t.computacion ?? "—")],
+            ]}
+          />
+        </SheetSection>
+        <SheetSection title="Asistencia">
+          <SheetTable
+            head={["Registro", ...shortHead]}
+            rows={[
+              ["Días asistidos", ...trimesters.map((t) => t.asistencia.diasAsistidos ?? "—")],
+              ["Faltas justificadas", ...trimesters.map((t) => t.asistencia.faltasJustificadas)],
+              [
+                "Faltas injustificadas",
+                ...trimesters.map((t) => t.asistencia.faltasInjustificadas),
+              ],
+              ["Atrasos", ...trimesters.map((t) => t.asistencia.atrasos)],
+            ]}
+          />
+        </SheetSection>
+      </div>
+
+      {annual.promoted && annual.nextGrade ? (
+        <p className="avoid-break">
+          Por lo tanto es promovido/a al <strong>{gradeName(annual.nextGrade)}</strong> año de
+          Educación General Básica.
+        </p>
+      ) : null}
+
+      <SheetSection title="Observaciones">
+        <dl className="text-sm">
+          {trimesters.map((trimester) => (
+            <div key={trimester.number} className="flex gap-4 border-b py-1.5 last:border-0">
+              <dt className="w-32 flex-none text-soft">{trimesterLabel(trimester.number)}</dt>
+              <dd>{trimester.observaciones || "—"}</dd>
+            </div>
+          ))}
+        </dl>
+      </SheetSection>
 
       <Signatures report={report} />
-    </article>
+    </Paper>
+  );
+}
+
+/** Hoja elegida en la dirección: "1", "2", "3" o "anual". */
+export function ReportSheet({ report, sheet }: { report: StudentReport; sheet: string }) {
+  const trimester = report.trimesters.find((item) => String(item.number) === sheet);
+  return trimester ? (
+    <TrimesterSheet report={report} trimester={trimester} />
+  ) : (
+    <AnnualSheet report={report} />
   );
 }

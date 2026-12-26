@@ -7,7 +7,14 @@ import {
   SkillSelect,
   TrimesterDaysForm,
 } from "@/components/record-inputs";
-import { Card, Chip, Page, PageHeader, SectionHeading } from "@/components/ui";
+import {
+  ButtonLink,
+  EmptyState,
+  Page,
+  PageHeader,
+  SectionHeading,
+  SegLinks,
+} from "@/components/ui";
 import {
   acompanamientoLetter,
   acompanamientoTotal,
@@ -16,13 +23,14 @@ import {
   letterEquivalencia,
   type SkillMarks,
 } from "@/lib/grades";
-import { getOwnedTrimester } from "@/lib/queries";
+import { getOwnedTrimester, parseTrimester } from "@/lib/queries";
 import { requireTeacher } from "@/lib/session";
 import {
   SKILLS,
   SKILL_MARKS,
   SKILL_MARK_LABELS,
-  courseShortTitle,
+  TRIMESTERS,
+  courseTitle,
   trimesterLabel,
 } from "@/lib/subjects";
 
@@ -34,14 +42,8 @@ export default async function RegistroPage({
   params,
 }: PageProps<"/cursos/[courseId]/trimestres/[trimester]/registro">) {
   const { courseId, trimester: trimesterParam } = await params;
-  const trimesterNumber = Number(trimesterParam);
-  if (
-    !Number.isInteger(trimesterNumber) ||
-    trimesterNumber < 1 ||
-    trimesterNumber > 3
-  ) {
-    notFound();
-  }
+  const trimesterNumber = parseTrimester(trimesterParam);
+  if (trimesterNumber === null) notFound();
 
   await connection();
   const user = await requireTeacher();
@@ -61,68 +63,68 @@ export default async function RegistroPage({
     return marks;
   }
 
+  const title = courseTitle(course.gradeLabel, course.parallel, course.schoolYear.label);
+
   if (course.students.length === 0) {
     return (
       <Page>
-        <PageHeader
-          title="Registro del trimestre"
-          backHref={`/cursos/${courseId}`}
-          backLabel="Volver al curso"
-        />
-        <Card className="border-dashed p-8 text-center">
-          <p className="text-muted text-sm">
-            Añada estudiantes a la nómina para registrar asistencia y
-            acompañamiento.
-          </p>
-        </Card>
+        <PageHeader title="Asistencia y comportamiento" subtitle={title} />
+        <EmptyState
+          title="Primero escriba la lista de estudiantes"
+          description="Con la lista podrá registrar la asistencia, el comportamiento y las observaciones."
+        >
+          <ButtonLink href={`/cursos/${courseId}/estudiantes`} variant="primary">
+            Añadir estudiantes
+          </ButtonLink>
+        </EmptyState>
       </Page>
     );
   }
 
   return (
-    <Page>
+    <Page className="!gap-14">
       <PageHeader
-        title="Registro del trimestre"
-        subtitle="Asistencia, acompañamiento integral, asignaturas cualitativas y observaciones. Todo se guarda solo."
-        backHref={`/cursos/${courseId}`}
-        backLabel="Volver al curso"
-        meta={
-          <>
-            <Chip>{courseShortTitle(course.gradeLabel, course.parallel)}</Chip>
-            <Chip>{trimesterLabel(trimesterNumber)}</Chip>
-          </>
+        title="Asistencia y comportamiento"
+        subtitle={`${title}. Todo se guarda solo y sale en la libreta.`}
+        actions={
+          <SegLinks
+            label="Trimestre"
+            items={TRIMESTERS.map((number) => ({
+              href: `/cursos/${courseId}/trimestres/${number}/registro`,
+              label: trimesterLabel(number),
+              active: number === trimesterNumber,
+            }))}
+          />
         }
       />
 
-      <section className="mb-8">
+      <section>
         <SectionHeading
           title="Asistencia"
           description="Los días asistidos se calculan restando las faltas a los días laborables."
         />
-        <Card className="p-4 sm:p-5">
-          <TrimesterDaysForm
-            courseId={courseId}
-            trimesterNumber={trimesterNumber}
-            initial={trimester.totalDays}
-          />
-        </Card>
-        <div className="app-card mt-4 overflow-x-auto rounded-2xl">
-          <table className="grade-table text-sm">
+        <TrimesterDaysForm
+          courseId={courseId}
+          trimesterNumber={trimesterNumber}
+          initial={trimester.totalDays}
+        />
+        <div className="mt-6 overflow-x-auto">
+          <table className="table">
             <thead>
               <tr>
-                <th className="sticky-name min-w-56 p-3 text-left text-xs font-semibold uppercase tracking-wide">
+                <th className="name">
                   Estudiante
                 </th>
-                <th className="min-w-24 p-3 text-center text-xs font-semibold uppercase tracking-wide">
+                <th className="min-w-24">
                   Faltas justificadas
                 </th>
-                <th className="min-w-24 p-3 text-center text-xs font-semibold uppercase tracking-wide">
+                <th className="min-w-24">
                   Faltas injustificadas
                 </th>
-                <th className="min-w-20 p-3 text-center text-xs font-semibold uppercase tracking-wide">
+                <th className="min-w-20">
                   Atrasos
                 </th>
-                <th className="min-w-24 p-3 text-center text-xs font-semibold uppercase tracking-wide">
+                <th className="min-w-24">
                   Días asistidos
                 </th>
               </tr>
@@ -136,11 +138,11 @@ export default async function RegistroPage({
                   <tr key={student.id}>
                     <th
                       scope="row"
-                      className="sticky-name p-3 text-left text-sm font-medium"
+                      className="name"
                     >
                       {student.fullName}
                     </th>
-                    <td className="p-2 text-center">
+                    <td>
                       <div className="flex justify-center">
                         <CountInput
                           studentId={student.id}
@@ -151,7 +153,7 @@ export default async function RegistroPage({
                         />
                       </div>
                     </td>
-                    <td className="p-2 text-center">
+                    <td>
                       <div className="flex justify-center">
                         <CountInput
                           studentId={student.id}
@@ -162,7 +164,7 @@ export default async function RegistroPage({
                         />
                       </div>
                     </td>
-                    <td className="p-2 text-center">
+                    <td>
                       <div className="flex justify-center">
                         <CountInput
                           studentId={student.id}
@@ -173,7 +175,7 @@ export default async function RegistroPage({
                         />
                       </div>
                     </td>
-                    <td className="app-card-sunken p-3 text-center font-semibold tabular-nums">
+                    <td className="font-semibold">
                       {diasAsistidos(
                         trimester.totalDays,
                         justificadas,
@@ -188,20 +190,20 @@ export default async function RegistroPage({
         </div>
       </section>
 
-      <section className="mb-8">
+      <section>
         <SectionHeading
           title="Acompañamiento integral"
           description={`Escala: ${SKILL_MARKS.map(
             (mark) => `${mark} = ${SKILL_MARK_LABELS[mark].toLowerCase()}`,
           ).join(", ")}.`}
         />
-        <div className="app-card overflow-x-auto rounded-2xl">
-          <table className="grade-table text-sm">
+        <div className="overflow-x-auto">
+          <table className="table">
             <thead>
               <tr>
                 <th
                   rowSpan={2}
-                  className="sticky-name min-w-56 p-3 text-left align-bottom text-xs font-semibold uppercase tracking-wide"
+                  className="name"
                 >
                   Estudiante
                 </th>
@@ -209,14 +211,12 @@ export default async function RegistroPage({
                   <th
                     key={group}
                     colSpan={SKILLS.filter((skill) => skill.group === group).length}
-                    className="p-2 text-center text-xs font-semibold uppercase tracking-wide"
                   >
                     {group}
                   </th>
                 ))}
                 <th
                   colSpan={3}
-                  className="p-2 text-center text-xs font-semibold uppercase tracking-wide"
                 >
                   Resultado
                 </th>
@@ -225,18 +225,18 @@ export default async function RegistroPage({
                 {SKILLS.map((skill) => (
                   <th
                     key={skill.field}
-                    className="min-w-16 p-2 text-center align-bottom text-[0.7rem] font-medium leading-tight"
+                    className="min-w-16"
                   >
                     {skill.name}
                   </th>
                 ))}
-                <th className="min-w-16 p-2 text-center align-bottom text-xs font-medium">
+                <th className="min-w-16">
                   Total
                 </th>
-                <th className="min-w-16 p-2 text-center align-bottom text-xs font-medium">
+                <th className="min-w-16">
                   Letra
                 </th>
-                <th className="min-w-64 p-2 text-left align-bottom text-xs font-medium">
+                <th className="min-w-80 !text-left">
                   Comportamiento descriptivo
                 </th>
               </tr>
@@ -249,12 +249,12 @@ export default async function RegistroPage({
                   <tr key={student.id}>
                     <th
                       scope="row"
-                      className="sticky-name p-3 text-left text-sm font-medium"
+                      className="name"
                     >
                       {student.fullName}
                     </th>
                     {SKILLS.map((skill) => (
-                      <td key={skill.field} className="p-1.5">
+                      <td key={skill.field}>
                         <SkillSelect
                           studentId={student.id}
                           trimesterNumber={trimesterNumber}
@@ -264,13 +264,13 @@ export default async function RegistroPage({
                         />
                       </td>
                     ))}
-                    <td className="app-card-sunken p-2 text-center tabular-nums">
+                    <td className="group-start">
                       {acompanamientoTotal(marks) ?? "—"}
                     </td>
-                    <td className="app-card-sunken p-2 text-center font-semibold">
+                    <td className="text-lg font-semibold">
                       {letter ?? "—"}
                     </td>
-                    <td className="app-card-sunken text-muted p-2 text-xs leading-snug">
+                    <td className="!text-left text-sm text-soft">
                       {comportamientoDescriptivo(marks) || "—"}
                       {letter ? (
                         <span className="mt-1 block font-semibold">
@@ -288,23 +288,23 @@ export default async function RegistroPage({
 
       <section>
         <SectionHeading
-          title="Cualitativas y observaciones"
+          title="Lectura, computación y observaciones"
           description="Animación a la lectura y computación se informan con letras; la observación se imprime en la libreta."
         />
-        <div className="app-card overflow-x-auto rounded-2xl">
-          <table className="grade-table text-sm">
+        <div className="overflow-x-auto">
+          <table className="table">
             <thead>
               <tr>
-                <th className="sticky-name min-w-56 p-3 text-left text-xs font-semibold uppercase tracking-wide">
+                <th className="name">
                   Estudiante
                 </th>
-                <th className="min-w-28 p-3 text-center text-xs font-semibold uppercase tracking-wide">
+                <th className="min-w-28">
                   Animación a la lectura
                 </th>
-                <th className="min-w-24 p-3 text-center text-xs font-semibold uppercase tracking-wide">
+                <th className="min-w-24">
                   Computación
                 </th>
-                <th className="min-w-80 p-3 text-left text-xs font-semibold uppercase tracking-wide">
+                <th className="min-w-80 !text-left">
                   Observaciones
                 </th>
               </tr>
@@ -316,11 +316,11 @@ export default async function RegistroPage({
                   <tr key={student.id}>
                     <th
                       scope="row"
-                      className="sticky-name p-3 text-left text-sm font-medium"
+                      className="name"
                     >
                       {student.fullName}
                     </th>
-                    <td className="p-1.5">
+                    <td>
                       <LetterSelect
                         studentId={student.id}
                         trimesterNumber={trimesterNumber}
@@ -329,7 +329,7 @@ export default async function RegistroPage({
                         label={`Animación a la lectura de ${student.fullName}`}
                       />
                     </td>
-                    <td className="p-1.5">
+                    <td>
                       <LetterSelect
                         studentId={student.id}
                         trimesterNumber={trimesterNumber}
@@ -338,7 +338,7 @@ export default async function RegistroPage({
                         label={`Computación de ${student.fullName}`}
                       />
                     </td>
-                    <td className="p-1.5">
+                    <td>
                       <ObservationsInput
                         studentId={student.id}
                         trimesterNumber={trimesterNumber}

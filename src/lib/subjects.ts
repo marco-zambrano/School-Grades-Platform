@@ -118,6 +118,13 @@ export const REFUERZO_TYPES: ActivityType[] = [
   ACTIVITY_TYPES.REFUERZO_SUPLETORIA,
 ];
 
+/** Actividades que todo estudiante debe tener: aportes, proyecto y sumativa. */
+export function trimesterInputs<T extends { type: string }>(activities: T[]): T[] {
+  return activities.filter(
+    (activity) => !(REFUERZO_TYPES as string[]).includes(activity.type),
+  );
+}
+
 export const ACTIVITY_TYPE_LABELS: Record<string, string> = {
   INDIVIDUAL: "Individual",
   GRUPAL: "Grupal",
@@ -212,10 +219,16 @@ export function isLetterGrade(value: string): value is LetterGrade {
   return (LETTER_GRADES as readonly string[]).includes(value);
 }
 
+/** "SÉPTIMO" → "Séptimo". Un grado escrito a mano se deja como está. */
+export function gradeName(gradeLabel: string): string {
+  if (gradeLabel !== gradeLabel.toUpperCase()) return gradeLabel;
+  return gradeLabel.charAt(0) + gradeLabel.slice(1).toLowerCase();
+}
+
 export function courseTitle(gradeLabel: string, parallel: string, yearLabel: string) {
-  return `${gradeLabel} ${parallel} — ${yearLabel}`;
+  return `${courseShortTitle(gradeLabel, parallel)}, año lectivo ${yearLabel}`;
 }
 
 export function courseShortTitle(gradeLabel: string, parallel: string) {
-  return `${gradeLabel} ${parallel}`;
+  return `${gradeName(gradeLabel)} ${parallel}`;
 }

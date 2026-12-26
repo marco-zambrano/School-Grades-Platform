@@ -50,10 +50,7 @@ function useAutoSave(target: Target, delay = 400) {
 }
 
 function statusBorder(status: Status) {
-  if (status === "error") return "border-[var(--danger)]";
-  if (status === "saved")
-    return "border-[color-mix(in_srgb,var(--accent)_60%,var(--border-strong))]";
-  return "";
+  return status === "saved" ? "!border-accent" : "";
 }
 
 export function SkillSelect({
@@ -74,7 +71,8 @@ export function SkillSelect({
         setValue(event.target.value);
         save(event.target.value, true);
       }}
-      className={`form-control w-full min-w-14 rounded-lg px-1.5 py-1.5 text-center text-sm font-semibold ${statusBorder(status)}`}
+      aria-invalid={status === "error"}
+      className={`field min-w-[4.2rem] !px-2 text-center font-semibold ${statusBorder(status)}`}
     >
       <option value="">—</option>
       {SKILL_MARKS.map((mark) => (
@@ -104,7 +102,8 @@ export function LetterSelect({
         setValue(event.target.value);
         save(event.target.value, true);
       }}
-      className={`form-control w-full min-w-16 rounded-lg px-1.5 py-1.5 text-center text-sm font-semibold ${statusBorder(status)}`}
+      aria-invalid={status === "error"}
+      className={`field min-w-[4.2rem] !px-2 text-center font-semibold ${statusBorder(status)}`}
     >
       <option value="">—</option>
       {LETTER_GRADES.map((letter) => (
@@ -143,10 +142,10 @@ export function CountInput({
         }}
         onFocus={(event) => event.target.select()}
         onBlur={() => save(value, true)}
-        className={`form-control w-16 rounded-lg px-2 py-1.5 text-center text-sm tabular-nums ${statusBorder(status)}`}
+        className={`field !w-20 text-center tabular-nums ${statusBorder(status)}`}
       />
       {status === "error" ? (
-        <p className="text-danger mt-1 text-xs font-semibold">{message}</p>
+        <p className="mt-1 text-sm font-medium text-low">{message}</p>
       ) : null}
     </div>
   );
@@ -176,10 +175,11 @@ export function ObservationsInput({
         }}
         onBlur={() => save(value, true)}
         placeholder="Observación para la libreta…"
-        className={`form-control w-full resize-y rounded-lg px-2.5 py-1.5 text-sm ${statusBorder(status)}`}
+        aria-invalid={status === "error"}
+        className={`field min-w-72 resize-y ${statusBorder(status)}`}
       />
       {status === "error" ? (
-        <p className="text-danger mt-1 text-xs font-semibold">{message}</p>
+        <p className="mt-1 text-sm font-medium text-low">{message}</p>
       ) : null}
     </div>
   );
@@ -199,8 +199,8 @@ export function TrimesterDaysForm({
   const [, startTransition] = useTransition();
 
   return (
-    <label className="flex flex-wrap items-center gap-2">
-      <span className="text-sm font-semibold">Días laborables del trimestre</span>
+    <label className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <span className="font-medium">Días laborables del trimestre</span>
       <input
         inputMode="numeric"
         value={value}
@@ -218,11 +218,9 @@ export function TrimesterDaysForm({
           })
         }
         placeholder="Ej. 69"
-        className={`form-control w-20 rounded-lg px-2 py-1.5 text-center text-sm tabular-nums ${statusBorder(status)}`}
+        aria-invalid={status === "error"}
+        className={`field !w-24 text-center tabular-nums ${statusBorder(status)}`}
       />
-      <span className="text-muted text-xs">
-        Se usa para calcular los días asistidos.
-      </span>
     </label>
   );
 }
