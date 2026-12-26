@@ -47,10 +47,10 @@ Requiere Node.js 20.9 o superior.
 
 ```bash
 cp .env.example .env
-npm install
-npm run prisma:generate
-npm run db:migrate
-npm run dev
+bun install
+bun run prisma:generate
+bun run db:migrate
+bun run dev
 ```
 
 Abre `http://localhost:3000`, crea una cuenta y luego un año lectivo y un curso. SQLite guarda los datos en `prisma/dev.db`, que está en `.gitignore`.
@@ -58,11 +58,11 @@ Abre `http://localhost:3000`, crea una cuenta y luego un año lectivo y un curso
 ### Comandos
 
 ```bash
-npm run dev          # servidor de desarrollo
-npm run lint         # ESLint y reglas de Next.js
-npm test             # pruebas de las reglas de calificación
-npm run build        # compilación de producción
-npm run db:deploy    # aplica las migraciones existentes (producción)
+bun run dev          # servidor de desarrollo
+bun run lint         # ESLint y reglas de Next.js
+bun run test         # pruebas de las reglas de calificación
+bun run build        # compilación de producción
+bun run db:deploy    # aplica las migraciones existentes (producción)
 ```
 
 ### Producción
