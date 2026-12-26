@@ -3,17 +3,36 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { saveGrade } from "@/app/actions";
 
+type Status = "idle" | "saving" | "saved" | "error";
+
+/** Mueve el foco con las flechas, como en una hoja de cálculo. */
+function moveFocus(row: number, col: number, rowDelta: number, colDelta: number) {
+  const target = document.querySelector<HTMLInputElement>(
+    `[data-cell="${row + rowDelta}-${col + colDelta}"]`,
+  );
+  if (target) {
+    target.focus();
+    target.select();
+  }
+}
+
 export function GradeInput({
   activityId,
   studentId,
   initial,
+  row,
+  col,
+  label,
 }: {
   activityId: string;
   studentId: string;
   initial: number | null;
+  row: number;
+  col: number;
+  label: string;
 }) {
   const [raw, setRaw] = useState(initial === null ? "" : String(initial));
-  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState("");
   const [, startTransition] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -41,23 +60,44 @@ export function GradeInput({
     }, 400);
   }
 
+  const ring =
+    status === "error"
+      ? "border-[var(--danger)]"
+      : status === "saved"
+        ? "border-[color-mix(in_srgb,var(--accent)_60%,var(--border-strong))]"
+        : "";
+
   return (
     <div>
       <input
         inputMode="decimal"
         value={raw}
-        aria-label="Nota de 0 a 10"
-        onChange={(e) => {
-          setRaw(e.target.value);
+        aria-label={label}
+        aria-invalid={status === "error"}
+        data-cell={`${row}-${col}`}
+        onChange={(event) => {
+          setRaw(event.target.value);
           setStatus("idle");
-          persist(e.target.value);
+          persist(event.target.value);
         }}
+        onFocus={(event) => event.target.select()}
         onBlur={() => persist(raw)}
-        className="form-control w-full min-w-20 rounded-xl px-3 py-3 text-center text-xl tabular-nums outline-none"
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === "ArrowDown") {
+            event.preventDefault();
+            moveFocus(row, col, 1, 0);
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            moveFocus(row, col, -1, 0);
+          }
+        }}
+        className={`form-control w-16 rounded-lg px-2 py-2 text-center text-base tabular-nums ${ring}`}
         placeholder="—"
       />
       {status === "error" ? (
-        <p className="mt-1 text-sm font-medium text-rose-400">{message}</p>
+        <p className="text-danger animate-rise mt-1 max-w-28 text-xs font-semibold">
+          {message}
+        </p>
       ) : null}
     </div>
   );

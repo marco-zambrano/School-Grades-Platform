@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { loginTeacher, registerTeacher, type ActionState } from "@/app/actions";
-import { Field, PrimaryButton } from "./ui";
+import { Button, Field } from "./ui";
 
 export function LoginForm() {
   const [state, formAction] = useActionState<ActionState, FormData>(
@@ -17,11 +17,11 @@ export function LoginForm() {
       <Field label="Correo" name="email" type="email" required />
       <Field label="Contraseña" name="password" type="password" required />
       {state?.error ? (
-        <p className="text-lg font-medium text-rose-700">{state.error}</p>
+        <p className="text-danger text-sm font-semibold">{state.error}</p>
       ) : null}
-      <PrimaryButton type="submit" className="w-full">
+      <Button type="submit" className="w-full">
         Entrar
-      </PrimaryButton>
+      </Button>
     </form>
   );
 }
@@ -45,11 +45,11 @@ export function RegisterForm() {
         required
       />
       {state?.error ? (
-        <p className="text-lg font-medium text-rose-700">{state.error}</p>
+        <p className="text-danger text-sm font-semibold">{state.error}</p>
       ) : null}
-      <PrimaryButton type="submit" className="w-full">
+      <Button type="submit" className="w-full">
         Crear mi cuenta
-      </PrimaryButton>
+      </Button>
     </form>
   );
 }

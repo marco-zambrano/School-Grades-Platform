@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { addActivity, deleteActivity, type ActionState } from "@/app/actions";
-import { PrimaryButton } from "./ui";
+import { Button, SelectField } from "./ui";
 
 export function AddActivityForm({
   subjectGradebookId,
@@ -20,39 +20,37 @@ export function AddActivityForm({
   return (
     <form
       action={formAction}
-      className="app-card rounded-3xl border-dashed p-6"
+      className="app-card rounded-2xl border-dashed p-5 sm:p-6"
     >
-      <h3 className="text-xl font-bold">Añadir actividad</h3>
-      <p className="text-muted mt-1">
-        Use esto en lugar de columnas vacías. Ponga el nombre que usa en clase.
+      <h3 className="text-lg font-semibold tracking-tight">Añadir aporte</h3>
+      <p className="text-muted mt-1 text-sm">
+        Cada aporte es una columna de notas. Use el nombre que usa en clase.
       </p>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <label className="block sm:col-span-2">
-          <span className="mb-1 block text-lg font-medium">Nombre</span>
+      <div className="mt-4 grid gap-4">
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold">Nombre</span>
           <input
             name="name"
             required
             placeholder="Ej. Comprensión lectora 2"
-            className="form-control w-full rounded-xl px-4 py-3 text-lg outline-none"
+            className="form-control w-full rounded-xl px-3.5 py-2.5"
           />
         </label>
-        <label className="block sm:col-span-2">
-          <span className="mb-1 block text-lg font-medium">Tipo</span>
-          <select
-            name="type"
-            className="form-control w-full rounded-xl px-4 py-3 text-lg outline-none"
-            defaultValue="INDIVIDUAL"
-          >
-            <option value="INDIVIDUAL">Individual</option>
-            <option value="GRUPAL">Grupal</option>
-          </select>
-        </label>
+        <SelectField
+          label="Tipo"
+          name="type"
+          defaultValue="INDIVIDUAL"
+          options={[
+            { value: "INDIVIDUAL", label: "Actividad individual" },
+            { value: "GRUPAL", label: "Actividad grupal" },
+          ]}
+        />
       </div>
       {state?.error ? (
-        <p className="mt-3 font-medium text-rose-400">{state.error}</p>
+        <p className="text-danger mt-3 text-sm font-semibold">{state.error}</p>
       ) : null}
       <div className="mt-4">
-        <PrimaryButton type="submit">Guardar actividad</PrimaryButton>
+        <Button type="submit">Guardar aporte</Button>
       </div>
     </form>
   );
@@ -70,11 +68,11 @@ export function DeleteActivityButton({ activityId }: { activityId: string }) {
           const result = await deleteActivity(activityId);
           setError(result?.error ?? "");
         })}
-        className="rounded-lg px-2 py-1 text-sm font-semibold text-rose-400 hover:bg-rose-950/30 disabled:opacity-60"
+        className="btn btn-danger min-h-8 rounded-lg px-2 text-sm disabled:opacity-55"
       >
         {pending ? "Eliminando…" : "Eliminar"}
       </button>
-      {error ? <p className="mt-1 text-xs font-medium text-rose-400">{error}</p> : null}
+      {error ? <p className="text-danger mt-1 text-xs font-semibold">{error}</p> : null}
     </div>
   );
 }

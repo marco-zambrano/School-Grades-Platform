@@ -1,8 +1,16 @@
-import { requireTeacher } from "@/lib/session";
-import { prisma } from "@/lib/prisma";
-import { CardLink, PageHeader, SecondaryLink } from "@/components/ui";
-import { courseTitle } from "@/lib/subjects";
 import { connection } from "next/server";
+import {
+  ButtonLink,
+  Card,
+  CardLink,
+  Chip,
+  EmptyState,
+  Page,
+  PageHeader,
+} from "@/components/ui";
+import { prisma } from "@/lib/prisma";
+import { requireTeacher } from "@/lib/session";
+import { SUBNIVEL_LABELS, isSubnivel } from "@/lib/subjects";
 
 export const dynamic = "force-dynamic";
 
@@ -12,65 +20,99 @@ export default async function HomePage() {
   const years = await prisma.schoolYear.findMany({
     where: { teacherId: user.id },
     orderBy: { label: "desc" },
-    include: { courses: { orderBy: { gradeLabel: "asc" } } },
+    include: {
+      courses: {
+        orderBy: [{ gradeLabel: "asc" }, { parallel: "asc" }],
+        include: { _count: { select: { students: true } } },
+      },
+    },
   });
 
+  const courseCount = years.reduce((total, year) => total + year.courses.length, 0);
+
   return (
-    <>
+    <Page>
       <PageHeader
         title="Mis cursos"
-        subtitle="Elija un curso para ver la nómina, los trimestres y las materias."
+        subtitle="Elija un curso para abrir la nómina, los trimestres y las libretas."
+        meta={
+          courseCount > 0 ? (
+            <>
+              <Chip>
+                {years.length} año{years.length === 1 ? "" : "s"} lectivo
+                {years.length === 1 ? "" : "s"}
+              </Chip>
+              <Chip>
+                {courseCount} curso{courseCount === 1 ? "" : "s"}
+              </Chip>
+            </>
+          ) : null
+        }
         actions={
           <>
-            <SecondaryLink href="/anos-lectivos/nuevo">Año lectivo</SecondaryLink>
-            <SecondaryLink href="/cursos/nuevo" color="emerald">
+            <ButtonLink href="/anos-lectivos/nuevo">Año lectivo</ButtonLink>
+            <ButtonLink href="/cursos/nuevo" variant="primary">
               Nuevo curso
-            </SecondaryLink>
+            </ButtonLink>
           </>
         }
       />
 
       {years.length === 0 ? (
-        <div className="app-card rounded-3xl border-dashed p-10 text-center">
-          <p className="text-muted text-xl">
-            Todavía no hay cursos. Primero cree un año lectivo y luego un curso,
-            por ejemplo 5.º EGB paralelo A.
-          </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <SecondaryLink href="/anos-lectivos/nuevo">
-              Crear año lectivo
-            </SecondaryLink>
-            <SecondaryLink href="/cursos/nuevo" color="emerald">
-              Crear curso
-            </SecondaryLink>
-          </div>
-        </div>
+        <EmptyState
+          title="Todavía no hay cursos"
+          description="Cree primero un año lectivo y luego un curso, por ejemplo QUINTO paralelo A."
+        >
+          <ButtonLink href="/anos-lectivos/nuevo">Crear año lectivo</ButtonLink>
+          <ButtonLink href="/cursos/nuevo" variant="primary">
+            Crear curso
+          </ButtonLink>
+        </EmptyState>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="stagger grid gap-5 lg:grid-cols-2">
           {years.map((year) => (
-            <section key={year.id} className="app-card rounded-3xl p-5">
+            <Card key={year.id} className="p-5">
               <div className="mb-4 flex items-center justify-between gap-3">
-                <h2 className="text-xl font-bold">{year.label}</h2>
-                <span className="text-muted text-sm font-semibold">{year.courses.length} curso{year.courses.length === 1 ? "" : "s"}</span>
+                <div className="min-w-0">
+                  <h2 className="text-lg font-semibold tracking-tight">
+                    {year.label}
+                  </h2>
+                  {year.institutionName ? (
+                    <p className="text-muted mt-0.5 truncate text-xs">
+                      {year.institutionName}
+                    </p>
+                  ) : null}
+                </div>
+                <Chip>
+                  {year.courses.length} curso{year.courses.length === 1 ? "" : "s"}
+                </Chip>
               </div>
               {year.courses.length ? (
-                <div className="grid gap-3">
+                <div className="grid gap-2.5">
                   {year.courses.map((course) => (
                     <CardLink
                       key={course.id}
                       href={`/cursos/${course.id}`}
-                      title={courseTitle(course.gradeLabel, course.parallel, year.label)}
-                      description="Nómina, trimestres y materias"
+                      title={`${course.gradeLabel} ${course.parallel}`}
+                      description={`${
+                        isSubnivel(course.subnivel)
+                          ? SUBNIVEL_LABELS[course.subnivel]
+                          : course.subnivel
+                      } · ${course._count.students} estudiante${
+                        course._count.students === 1 ? "" : "s"
+                      }`}
                     />
                   ))}
                 </div>
               ) : (
-                <p className="text-muted rounded-2xl border border-dashed p-4 text-sm">Aún no hay cursos en este año lectivo.</p>
+                <p className="text-muted rounded-xl border border-dashed p-4 text-sm">
+                  Aún no hay cursos en este año lectivo.
+                </p>
               )}
-            </section>
+            </Card>
           ))}
         </div>
       )}
-    </>
+    </Page>
   );
 }

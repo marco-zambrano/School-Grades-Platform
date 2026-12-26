@@ -8,7 +8,15 @@ import { auth, signIn, signOut } from "@/auth";
 import { seedCourseGradebooks } from "@/lib/bootstrap-course";
 import { parseGradeInput } from "@/lib/grades";
 import { prisma } from "@/lib/prisma";
-import { APORTE_TYPES, type ActivityType } from "@/lib/subjects";
+import {
+  APORTE_TYPES,
+  SKILLS,
+  isLetterGrade,
+  isSkillMark,
+  isSubnivel,
+  subnivelForGrade,
+  type ActivityType,
+} from "@/lib/subjects";
 
 export type ActionState = { error?: string };
 
@@ -58,12 +66,24 @@ export async function logoutTeacher() {
   await signOut({ redirectTo: "/entrar" });
 }
 
+function institutionFields(formData: FormData) {
+  return {
+    institutionName: String(formData.get("institutionName") ?? "").trim(),
+    amieCode: String(formData.get("amieCode") ?? "").trim(),
+    district: String(formData.get("district") ?? "").trim(),
+    principalName: String(formData.get("principalName") ?? "").trim(),
+    jornada: String(formData.get("jornada") ?? "MATUTINA").trim(),
+  };
+}
+
 export async function createSchoolYear(formData: FormData) {
   const id = await teacherId();
   const label = String(formData.get("label") ?? "").trim();
   if (!label) return { error: "Escriba el año lectivo, por ejemplo 2026-2027." };
   try {
-    await prisma.schoolYear.create({ data: { teacherId: id, label } });
+    await prisma.schoolYear.create({
+      data: { teacherId: id, label, ...institutionFields(formData) },
+    });
   } catch {
     return { error: "Ese año lectivo ya existe en su cuenta." };
   }
@@ -71,14 +91,38 @@ export async function createSchoolYear(formData: FormData) {
   redirect("/");
 }
 
+export async function updateSchoolYear(yearId: string, formData: FormData) {
+  const id = await teacherId();
+  const label = String(formData.get("label") ?? "").trim();
+  if (!label) return { error: "Escriba el año lectivo." };
+  const year = await prisma.schoolYear.findFirst({
+    where: { id: yearId, teacherId: id },
+  });
+  if (!year) return { error: "No se encontró ese año lectivo." };
+  try {
+    await prisma.schoolYear.update({
+      where: { id: yearId },
+      data: { label, ...institutionFields(formData) },
+    });
+  } catch {
+    return { error: "Ya existe otro año lectivo con esa etiqueta." };
+  }
+  revalidatePath("/");
+  return { ok: true };
+}
+
 export async function createCourse(formData: FormData) {
   const id = await teacherId();
   const schoolYearId = String(formData.get("schoolYearId") ?? "");
   const gradeLabel = String(formData.get("gradeLabel") ?? "").trim();
   const parallel = String(formData.get("parallel") ?? "").trim().toUpperCase();
+  const requestedSubnivel = String(formData.get("subnivel") ?? "").trim();
   if (!schoolYearId || !gradeLabel || !parallel) {
     return { error: "Elija el año y complete grado y paralelo." };
   }
+  const subnivel = isSubnivel(requestedSubnivel)
+    ? requestedSubnivel
+    : (subnivelForGrade(gradeLabel) ?? "BASICA_MEDIA");
   const year = await prisma.schoolYear.findFirst({
     where: { id: schoolYearId, teacherId: id },
   });
@@ -86,7 +130,7 @@ export async function createCourse(formData: FormData) {
   let course;
   try {
     course = await prisma.course.create({
-      data: { schoolYearId, gradeLabel, parallel },
+      data: { schoolYearId, gradeLabel, parallel, subnivel },
     });
   } catch {
     return { error: "Ese curso ya existe en el año lectivo seleccionado." };
@@ -230,5 +274,163 @@ export async function saveGrade(input: {
     update: { value: parsed.value },
   });
   revalidatePath(path);
+  return { ok: true };
+}
+
+export async function updateCourseSettings(
+  courseId: string,
+  formData: FormData,
+) {
+  const id = await teacherId();
+  const gradeLabel = String(formData.get("gradeLabel") ?? "").trim();
+  const parallel = String(formData.get("parallel") ?? "").trim().toUpperCase();
+  const requestedSubnivel = String(formData.get("subnivel") ?? "").trim();
+  if (!gradeLabel || !parallel) {
+    return { error: "Complete grado y paralelo." };
+  }
+  const course = await prisma.course.findFirst({
+    where: { id: courseId, schoolYear: { teacherId: id } },
+  });
+  if (!course) return { error: "Curso no encontrado." };
+  const subnivel = isSubnivel(requestedSubnivel)
+    ? requestedSubnivel
+    : (subnivelForGrade(gradeLabel) ?? course.subnivel);
+  try {
+    await prisma.course.update({
+      where: { id: courseId },
+      data: { gradeLabel, parallel, subnivel },
+    });
+  } catch {
+    return { error: "Ya existe otro curso con ese grado y paralelo." };
+  }
+  revalidatePath("/");
+  revalidatePath(`/cursos/${courseId}`);
+  return { ok: true };
+}
+
+/** Pega la nómina completa: un estudiante por línea. */
+export async function addStudentsBulk(courseId: string, formData: FormData) {
+  const id = await teacherId();
+  const raw = String(formData.get("names") ?? "");
+  const names = raw
+    .split("\n")
+    .map((line) => line.replace(/^\s*\d+[.)\-\s]+/, "").trim())
+    .filter((line) => line.length > 0);
+  if (names.length === 0) {
+    return { error: "Pegue al menos un nombre, uno por línea." };
+  }
+  const course = await prisma.course.findFirst({
+    where: { id: courseId, schoolYear: { teacherId: id } },
+    include: { students: { orderBy: { sortOrder: "desc" }, take: 1 } },
+  });
+  if (!course) return { error: "Curso no encontrado." };
+  let order = (course.students[0]?.sortOrder ?? 0) + 1;
+  await prisma.student.createMany({
+    data: names.map((fullName) => ({
+      courseId,
+      fullName,
+      sortOrder: order++,
+    })),
+  });
+  revalidatePath(`/cursos/${courseId}`);
+  return { ok: true, added: names.length };
+}
+
+export async function updateTrimesterDays(
+  courseId: string,
+  trimesterNumber: number,
+  formData: FormData,
+) {
+  const id = await teacherId();
+  const raw = String(formData.get("totalDays") ?? "").trim();
+  const totalDays = raw === "" ? null : Number(raw);
+  if (totalDays !== null && (!Number.isInteger(totalDays) || totalDays < 0)) {
+    return { error: "Escriba un número entero de días." };
+  }
+  const trimester = await prisma.trimesterGradebook.findFirst({
+    where: {
+      courseId,
+      number: trimesterNumber,
+      course: { schoolYear: { teacherId: id } },
+    },
+  });
+  if (!trimester) return { error: "Trimestre no encontrado." };
+  await prisma.trimesterGradebook.update({
+    where: { id: trimester.id },
+    data: { totalDays },
+  });
+  revalidatePath(`/cursos/${courseId}/trimestres/${trimesterNumber}/registro`);
+  revalidatePath(`/cursos/${courseId}/reportes`);
+  return { ok: true };
+}
+
+const SKILL_FIELDS = SKILLS.map((skill) => skill.field) as string[];
+const COUNT_FIELDS = ["faltasJustificadas", "faltasInjustificadas", "atrasos"];
+const LETTER_FIELDS = ["animacionLectura", "computacion"];
+
+function recordValue(
+  field: string,
+  raw: string,
+): { ok: true; value: string | number | null } | { ok: false; error: string } {
+  const trimmed = raw.trim();
+  if (SKILL_FIELDS.includes(field)) {
+    if (trimmed === "") return { ok: true, value: null };
+    if (!isSkillMark(trimmed)) return { ok: false, error: "Valor no válido." };
+    return { ok: true, value: trimmed };
+  }
+  if (LETTER_FIELDS.includes(field)) {
+    if (trimmed === "") return { ok: true, value: null };
+    if (!isLetterGrade(trimmed)) return { ok: false, error: "Letra no válida." };
+    return { ok: true, value: trimmed };
+  }
+  if (COUNT_FIELDS.includes(field)) {
+    if (trimmed === "") return { ok: true, value: 0 };
+    const n = Number(trimmed);
+    if (!Number.isInteger(n) || n < 0 || n > 999) {
+      return { ok: false, error: "Escriba un número entero." };
+    }
+    return { ok: true, value: n };
+  }
+  if (field === "observaciones") {
+    return { ok: true, value: trimmed.slice(0, 1000) };
+  }
+  return { ok: false, error: "Campo no permitido." };
+}
+
+/** Guarda un dato de acompañamiento, asistencia u observación. */
+export async function saveRecordField(input: {
+  studentId: string;
+  trimesterNumber: number;
+  field: string;
+  raw: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const id = await teacherId();
+  const parsed = recordValue(input.field, input.raw);
+  if (!parsed.ok) return parsed;
+
+  const student = await prisma.student.findFirst({
+    where: { id: input.studentId, course: { schoolYear: { teacherId: id } } },
+  });
+  if (!student) return { ok: false, error: "Estudiante no encontrado." };
+  const trimester = await prisma.trimesterGradebook.findFirst({
+    where: { courseId: student.courseId, number: input.trimesterNumber },
+  });
+  if (!trimester) return { ok: false, error: "Trimestre no encontrado." };
+
+  const data = { [input.field]: parsed.value };
+  await prisma.studentTrimesterRecord.upsert({
+    where: {
+      studentId_trimesterId: {
+        studentId: student.id,
+        trimesterId: trimester.id,
+      },
+    },
+    create: { studentId: student.id, trimesterId: trimester.id, ...data },
+    update: data,
+  });
+  revalidatePath(
+    `/cursos/${student.courseId}/trimestres/${input.trimesterNumber}/registro`,
+  );
+  revalidatePath(`/cursos/${student.courseId}/reportes/${student.id}`);
   return { ok: true };
 }
