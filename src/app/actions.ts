@@ -252,9 +252,11 @@ export async function saveGrade(input: {
     return { ok: false, error: "No se pudo guardar la nota." };
   }
   const path = `/cursos/${student.courseId}/trimestres/${activity.subjectGradebook.trimester.number}/${activity.subjectGradebook.subjectCode}`;
+  // Se escribe con los ids ya verificados: `input` llega del cliente y podría
+  // traer un filtro de Prisma en lugar de un texto.
   if (parsed.value === null) {
     await prisma.grade.deleteMany({
-      where: { activityId: input.activityId, studentId: input.studentId },
+      where: { activityId: activity.id, studentId: student.id },
     });
     revalidatePath(path);
     return { ok: true };
@@ -262,13 +264,13 @@ export async function saveGrade(input: {
   await prisma.grade.upsert({
     where: {
       activityId_studentId: {
-        activityId: input.activityId,
-        studentId: input.studentId,
+        activityId: activity.id,
+        studentId: student.id,
       },
     },
     create: {
-      activityId: input.activityId,
-      studentId: input.studentId,
+      activityId: activity.id,
+      studentId: student.id,
       value: parsed.value,
     },
     update: { value: parsed.value },
