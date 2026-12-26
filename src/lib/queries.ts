@@ -49,3 +49,28 @@ export async function getOwnedSubject(
   if (!subject) notFound();
   return subject;
 }
+
+export async function getOwnedTrimester(
+  teacherId: string,
+  courseId: string,
+  trimesterNumber: number,
+) {
+  const trimester = await prisma.trimesterGradebook.findFirst({
+    where: {
+      courseId,
+      number: trimesterNumber,
+      course: { schoolYear: { teacherId } },
+    },
+    include: {
+      records: true,
+      course: {
+        include: {
+          schoolYear: true,
+          students: { orderBy: { sortOrder: "asc" } },
+        },
+      },
+    },
+  });
+  if (!trimester) notFound();
+  return trimester;
+}

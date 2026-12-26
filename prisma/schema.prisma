@@ -24,6 +24,13 @@ model SchoolYear {
   courses   Course[]
   createdAt DateTime @default(now())
 
+  // Encabezado de las hojas de reporte.
+  institutionName String @default("")
+  amieCode        String @default("")
+  district        String @default("")
+  principalName   String @default("")
+  jornada         String @default("MATUTINA")
+
   @@unique([teacherId, label])
 }
 
@@ -33,6 +40,8 @@ model Course {
   schoolYear   SchoolYear           @relation(fields: [schoolYearId], references: [id], onDelete: Cascade)
   gradeLabel   String
   parallel     String
+  /// BASICA_ELEMENTAL o BASICA_MEDIA: decide la fórmula del promedio.
+  subnivel     String               @default("BASICA_MEDIA")
   students     Student[]
   trimesters   TrimesterGradebook[]
   createdAt    DateTime             @default(now())
@@ -41,22 +50,59 @@ model Course {
 }
 
 model Student {
-  id       String  @id @default(cuid())
-  courseId String
-  course   Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  fullName String
+  id        String                   @id @default(cuid())
+  courseId  String
+  course    Course                   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  fullName  String
   sortOrder Int
-  grades   Grade[]
+  grades    Grade[]
+  records   StudentTrimesterRecord[]
 }
 
 model TrimesterGradebook {
-  id        String             @id @default(cuid())
+  id        String                   @id @default(cuid())
   courseId  String
-  course    Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course    Course                   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   number    Int
   subjects  SubjectGradebook[]
+  records   StudentTrimesterRecord[]
+  /// Días laborables del trimestre, para calcular los días asistidos.
+  totalDays Int?
 
   @@unique([courseId, number])
+}
+
+/// Datos del estudiante que no son notas de asignatura: asistencia,
+/// acompañamiento integral, asignaturas cualitativas y observaciones.
+model StudentTrimesterRecord {
+  id          String             @id @default(cuid())
+  studentId   String
+  student     Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  trimesterId String
+  trimester   TrimesterGradebook @relation(fields: [trimesterId], references: [id], onDelete: Cascade)
+
+  faltasJustificadas   Int @default(0)
+  faltasInjustificadas Int @default(0)
+  atrasos              Int @default(0)
+
+  /// Letras A+ … E- de las asignaturas cualitativas.
+  animacionLectura String?
+  computacion      String?
+
+  /// Habilidades socioemocionales: S, F, O o N.
+  autoconocimiento          String?
+  pensamientoCritico        String?
+  tomaDecisiones            String?
+  pensamientoCreativo       String?
+  trabajoEquipo             String?
+  empatia                   String?
+  relacionesInterpersonales String?
+  manejoConflictos          String?
+  manejoEmociones           String?
+
+  observaciones String?
+
+  @@unique([studentId, trimesterId])
 }
 
 model SubjectGradebook {

@@ -1,10 +1,23 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { StudentRoster } from "@/components/student-roster";
-import { PageHeader } from "@/components/ui";
+import {
+  ButtonLink,
+  Card,
+  Chip,
+  Page,
+  PageHeader,
+  SectionHeading,
+} from "@/components/ui";
 import { getOwnedCourse } from "@/lib/queries";
 import { requireTeacher } from "@/lib/session";
-import { SUBJECTS, courseTitle, trimesterLabel } from "@/lib/subjects";
-import { connection } from "next/server";
+import {
+  SUBJECTS,
+  SUBNIVEL_LABELS,
+  courseTitle,
+  isSubnivel,
+  trimesterLabel,
+} from "@/lib/subjects";
 
 export const dynamic = "force-dynamic";
 
@@ -15,38 +28,88 @@ export default async function CoursePage({
   await connection();
   const user = await requireTeacher();
   const course = await getOwnedCourse(user.id, courseId);
+  const subnivel = isSubnivel(course.subnivel) ? course.subnivel : null;
 
   return (
-    <>
+    <Page>
       <PageHeader
-        title={courseTitle(course.gradeLabel, course.parallel, course.schoolYear.label)}
-        subtitle="Administre la nómina y abra la libreta por trimestre y materia."
+        title={courseTitle(
+          course.gradeLabel,
+          course.parallel,
+          course.schoolYear.label,
+        )}
+        subtitle="Abra una materia para registrar notas, o la libreta para imprimir el informe."
         backHref="/"
-        actions={<a href={`/api/cursos/${course.id}/exportar`} className="btn-primary inline-flex min-h-12 items-center justify-center rounded-2xl px-5 py-3 text-lg font-semibold">Exportar Excel</a>}
+        backLabel="Mis cursos"
+        meta={
+          <>
+            {subnivel ? <Chip tone="accent">{SUBNIVEL_LABELS[subnivel]}</Chip> : null}
+            <Chip>
+              {course.students.length} estudiante
+              {course.students.length === 1 ? "" : "s"}
+            </Chip>
+          </>
+        }
+        actions={
+          <>
+            <ButtonLink href={`/cursos/${course.id}/ajustes`}>Ajustes</ButtonLink>
+            <a
+              href={`/api/cursos/${course.id}/exportar`}
+              className="btn btn-secondary min-h-11 rounded-xl px-4 text-[0.95rem]"
+            >
+              Exportar Excel
+            </a>
+            <ButtonLink
+              href={`/cursos/${course.id}/reportes`}
+              variant="primary"
+            >
+              Libretas
+            </ButtonLink>
+          </>
+        }
       />
-      <StudentRoster courseId={course.id} students={course.students} />
-      <section className="mt-8">
-        <div className="mb-4 flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-bold">Trimestres</h2>
-            <p className="text-muted mt-1">Abra una materia para registrar las calificaciones.</p>
-          </div>
-        </div>
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+
+      <section className="mb-8">
+        <SectionHeading
+          title="Trimestres"
+          description="Cada trimestre tiene las siete materias y su registro de acompañamiento."
+        />
+        <div className="stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {course.trimesters.map((trimester) => (
-            <section key={trimester.id} className="app-card rounded-3xl p-5">
-              <h2 className="text-xl font-bold">{trimesterLabel(trimester.number)}</h2>
-              <div className="mt-3 grid gap-2">
+            <Card key={trimester.id} className="flex flex-col p-5">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h3 className="text-base font-semibold tracking-tight">
+                  {trimesterLabel(trimester.number)}
+                </h3>
+                <Link
+                  href={`/cursos/${course.id}/trimestres/${trimester.number}/registro`}
+                  transitionTypes={["nav-forward"]}
+                  className="text-accent text-xs font-semibold hover:underline"
+                >
+                  Registro →
+                </Link>
+              </div>
+              <div className="grid gap-1.5">
                 {SUBJECTS.map((subject) => (
-                  <Link key={subject.code} href={`/cursos/${course.id}/trimestres/${trimester.number}/${subject.code}`} className="btn-secondary rounded-xl px-3 py-2 font-semibold">
-                    {subject.name}
+                  <Link
+                    key={subject.code}
+                    href={`/cursos/${course.id}/trimestres/${trimester.number}/${subject.code}`}
+                    transitionTypes={["nav-forward"]}
+                    className="btn btn-secondary min-h-10 justify-between rounded-lg px-3 text-sm"
+                  >
+                    <span className="truncate">{subject.name}</span>
+                    <span aria-hidden="true" className="text-muted">
+                      →
+                    </span>
                   </Link>
                 ))}
               </div>
-            </section>
+            </Card>
           ))}
         </div>
       </section>
-    </>
+
+      <StudentRoster courseId={course.id} students={course.students} />
+    </Page>
   );
 }
