@@ -143,7 +143,7 @@ export default async function HomePage() {
           </ButtonLink>
           {headline.sheet ? (
             <ButtonLink href={headline.sheet} large>
-              Ver el cuadro completo
+              Ver la lista de notas
             </ButtonLink>
           ) : null}
         </div>

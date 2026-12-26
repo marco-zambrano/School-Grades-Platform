@@ -66,14 +66,14 @@ export function DeleteActivity({
 
   if (!asking) {
     return (
-      <Button variant="text" className="mt-4" onClick={() => setAsking(true)}>
+      <Button variant="text" onClick={() => setAsking(true)}>
         Quitar la actividad {name}
       </Button>
     );
   }
 
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       <p className="font-medium text-low">Se borran también todas sus notas.</p>
       <Button variant="secondary" onClick={() => setAsking(false)}>
         No quitar

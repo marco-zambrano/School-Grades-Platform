@@ -21,32 +21,28 @@ import {
 import { AddActivityForm, DeleteActivity } from "./activity-forms";
 import { GradePad } from "./grade-pad";
 import { SideFooter, sideClass } from "./side-nav";
-import { BackLink, ButtonLink, Mark, Page, Progress } from "./ui";
-import { cellKey, useGradeSaver, type GradeCell } from "./use-grade-saver";
-
-type Activity = {
-  id: string;
-  name: string;
-  type: string;
-  locked: boolean;
-  /** Notas guardadas por estudiante, ya con coma. */
-  grades: Record<string, string>;
-};
-type Student = { id: string; fullName: string };
+import { GradeModes, SaveProblem } from "./grade-modes";
+import { BackLink, Mark, Page, Progress } from "./ui";
+import {
+  isValidGrade as isValid,
+  useGradeEdits,
+  type GradeActivity as Activity,
+  type GradeCell,
+} from "./use-grade-saver";
 
 export type GradeBookProps = {
   courseHref: string;
-  sheetHref: string;
+  /** Dirección de este modo; la lista está en `${gradesHref}/cuadro`. */
+  gradesHref: string;
   gradebookId: string;
   subjectCode: string;
   subjectTitle: string;
   place: string;
   subnivel: Subnivel;
   teacherName: string;
-  students: Student[];
+  students: { id: string; fullName: string }[];
   activities: Activity[];
   startActivityId?: string;
-  startStudentId?: string;
 };
 
 const GROUPS: { title: string; types: string[] }[] = [
@@ -59,7 +55,6 @@ const GROUPS: { title: string; types: string[] }[] = [
 const isRefuerzo = (activity: Activity) =>
   (REFUERZO_TYPES as string[]).includes(activity.type);
 
-const isValid = (raw: string) => parseGradeInput(raw).ok;
 const isPlaced = (raw: string) => raw !== "" && isValid(raw);
 
 /** En pantallas anchas el teclado está al lado de la lista; en las demás, arriba. */
@@ -67,12 +62,10 @@ const isWide = () => window.matchMedia("(min-width: 1280px)").matches;
 
 export function GradeBook(props: GradeBookProps) {
   const { students, activities, subnivel } = props;
-  /** Lo escrito en esta visita, encima de lo que ya estaba guardado. */
-  const [edits, setEdits] = useState<Record<string, string>>({});
+  const { rawOf, store, saveText, retry, failedCount } = useGradeEdits();
   const [history, setHistory] = useState<(GradeCell & { raw: string })[]>([]);
   /** Al llegar a una casilla, la primera tecla reemplaza la nota. */
   const [fresh, setFresh] = useState(true);
-  const saver = useGradeSaver();
   const list = useRef<HTMLOListElement>(null);
   const pad = useRef<HTMLDivElement>(null);
 
@@ -83,8 +76,6 @@ export function GradeBook(props: GradeBookProps) {
     input?.select();
   }
 
-  const rawOf = (activity: Activity, studentId: string) =>
-    edits[cellKey({ activityId: activity.id, studentId })] ?? activity.grades[studentId] ?? "";
   const placedIn = (activity: Activity) =>
     students.filter((student) => isPlaced(rawOf(activity, student.id))).length;
   const firstGap = (activity: Activity) => {
@@ -99,7 +90,7 @@ export function GradeBook(props: GradeBookProps) {
     return props.startActivityId ?? (started ?? open ?? activities[0]).id;
   });
   const active = activities.find((activity) => activity.id === activityId) ?? activities[0];
-  const [studentId, setStudentId] = useState(() => props.startStudentId ?? firstGap(active));
+  const [studentId, setStudentId] = useState(() => firstGap(active));
   const row = Math.max(0, students.findIndex((student) => student.id === studentId));
   const student = students[row];
   const raw = rawOf(active, student.id);
@@ -116,12 +107,6 @@ export function GradeBook(props: GradeBookProps) {
       }),
       subnivel,
     );
-  }
-
-  function store(cell: GradeCell, next: string, previous = "") {
-    setEdits((current) => ({ ...current, [cellKey(cell)]: next }));
-    // Al pasar de "8" a "85" pudo guardarse el 8: vuelve a quedar la nota anterior.
-    saver.queue(cell, isValid(next) ? next : isValid(previous) ? previous : "");
   }
 
   function write(value: string) {
@@ -172,11 +157,6 @@ export function GradeBook(props: GradeBookProps) {
     subnivel === "BASICA_ELEMENTAL" && value !== null
       ? `${formatGrade(value)} (${letterFromScore(value)})`
       : formatGrade(value);
-
-  let saveText = "Se guardan solas mientras escribe.";
-  if (saver.busy) saveText = "Guardando…";
-  else if (wrong > 0) saveText = `Falta corregir ${wrong}.`;
-  else if (Object.keys(edits).length > 0) saveText = "Todo quedó guardado.";
 
   const refuerzoHint =
     active.type === ACTIVITY_TYPES.REFUERZO_DIRECTA
@@ -234,24 +214,13 @@ export function GradeBook(props: GradeBookProps) {
                 {isRefuerzo(active)
                   ? `${refuerzoHint} ${placed} ${placed === 1 ? "nota puesta" : "notas puestas"}. `
                   : `${placed} de ${students.length} notas. `}
-                <span role="status">{saveText}</span>
+                <span role="status">{saveText(wrong)}</span>
               </p>
             </div>
-            <ButtonLink href={props.sheetHref}>Ver el cuadro completo</ButtonLink>
+            <GradeModes current="una" gradesHref={props.gradesHref} />
           </div>
           {isRefuerzo(active) ? null : <Progress value={placed / students.length} />}
-          {saver.failedCount > 0 ? (
-            <div role="alert" className="flex flex-wrap items-center gap-4 rounded-xl bg-wash p-4">
-              <p className="font-medium text-low">
-                {saver.failedCount === 1
-                  ? "No se pudo guardar una nota. Revise la conexión."
-                  : `No se pudieron guardar ${saver.failedCount} notas. Revise la conexión.`}
-              </p>
-              <button type="button" onClick={saver.retry} className="btn btn-danger">
-                Volver a intentar
-              </button>
-            </div>
-          ) : null}
+          <SaveProblem count={failedCount} onRetry={retry} />
         </header>
 
         <div className="flex flex-col gap-10 xl:flex-row xl:items-start">
@@ -317,12 +286,14 @@ export function GradeBook(props: GradeBookProps) {
               })}
             </ol>
             {active.locked ? null : (
-              <DeleteActivity
-                key={active.id}
-                activityId={active.id}
-                name={active.name}
-                onDeleted={() => setHistory([])}
-              />
+              <div className="mt-4">
+                <DeleteActivity
+                  key={active.id}
+                  activityId={active.id}
+                  name={active.name}
+                  onDeleted={() => setHistory([])}
+                />
+              </div>
             )}
           </section>
 

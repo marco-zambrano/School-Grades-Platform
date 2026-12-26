@@ -15,6 +15,7 @@ import {
   letterFromScore,
   missingAportes,
   parseGradeInput,
+  parsePastedCells,
   reportEquivalencia,
   roundDown2,
   summarizeStudent,
@@ -381,5 +382,13 @@ describe("escritura de notas", () => {
     assert.equal(suggestGrade("10"), null);
     assert.equal(suggestGrade("10,5"), null);
     assert.equal(suggestGrade("05"), null);
+  });
+
+  it("separa las celdas copiadas de Excel", () => {
+    assert.deepEqual(parsePastedCells("8,5\t9\r\n\t7.25\r\n"), [
+      ["8,5", "9"],
+      ["", "7.25"],
+    ]);
+    assert.deepEqual(parsePastedCells("10"), [["10"]]);
   });
 });

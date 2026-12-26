@@ -1,8 +1,9 @@
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { GradeBook } from "@/components/grade-book";
-import { BackLink, ButtonLink, EmptyState, Page } from "@/components/ui";
-import { gradeToRaw } from "@/lib/grades";
-import { getSubjectPage } from "@/lib/queries";
-import { subjectName, trimesterLabel } from "@/lib/subjects";
+import { NoStudents } from "@/components/no-students";
+import { GRADE_MODE_COOKIE } from "@/lib/grade-mode";
+import { getGradeEntry } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -10,49 +11,23 @@ export default async function SubjectPage({
   params,
   searchParams,
 }: PageProps<"/cursos/[courseId]/trimestres/[trimester]/[subjectCode]">) {
-  const { user, subject, course, courseName, trimester, subnivel, activities } =
-    await getSubjectPage(await params);
-  const { actividad, estudiante } = await searchParams;
-  const courseHref = `/cursos/${course.id}?trimestre=${trimester}`;
+  const search = await searchParams;
+  const { courseId, courseName, props } = await getGradeEntry(await params, search);
 
-  if (course.students.length === 0) {
-    return (
-      <Page>
-        <BackLink href={courseHref}>Todas las materias</BackLink>
-        <EmptyState
-          title="Primero escriba la lista de estudiantes"
-          description={`${courseName} todavía no tiene estudiantes a quienes poner notas.`}
-        >
-          <ButtonLink href={`/cursos/${course.id}/estudiantes`} variant="primary">
-            Añadir estudiantes
-          </ButtonLink>
-        </EmptyState>
-      </Page>
+  // Quien prefiere la lista llega directo a ella. Al guardar una nota no se
+  // redirige: otra pestaña pudo cambiar de modo mientras aquí se escribía.
+  const isSaving = (await headers()).has("next-action");
+  if (!isSaving && (await cookies()).get(GRADE_MODE_COOKIE)?.value === "lista") {
+    const { actividad } = search;
+    redirect(
+      `${props.gradesHref}/cuadro${typeof actividad === "string" ? `?actividad=${encodeURIComponent(actividad)}` : ""}`,
     );
   }
 
-  return (
-    <GradeBook
-      courseHref={courseHref}
-      sheetHref={`/cursos/${course.id}/trimestres/${trimester}/${subject.subjectCode}/cuadro`}
-      gradebookId={subject.id}
-      subjectCode={subject.subjectCode}
-      subjectTitle={subjectName(subject.subjectCode)}
-      place={`${courseName}, ${trimesterLabel(trimester)}`}
-      subnivel={subnivel}
-      teacherName={user.name ?? ""}
-      students={course.students.map(({ id, fullName }) => ({ id, fullName }))}
-      activities={activities.map((activity) => ({
-        id: activity.id,
-        name: activity.name,
-        type: activity.type,
-        locked: activity.locked,
-        grades: Object.fromEntries(
-          activity.grades.map((grade) => [grade.studentId, gradeToRaw(grade.value)]),
-        ),
-      }))}
-      startActivityId={activities.find((activity) => activity.id === actividad)?.id}
-      startStudentId={course.students.find((student) => student.id === estudiante)?.id}
-    />
-  );
+  if (props.students.length === 0) {
+    return (
+      <NoStudents courseId={courseId} courseName={courseName} backHref={props.courseHref} />
+    );
+  }
+  return <GradeBook {...props} />;
 }

@@ -259,61 +259,52 @@ export async function deleteActivity(activityId: string) {
   );
 }
 
-export async function saveGrade(input: {
-  activityId: string;
-  studentId: string;
-  raw: string;
-}): Promise<{ ok: true } | { ok: false; error: string }> {
+/** Guarda las notas en un solo envío: una al escribir, muchas al pegar desde Excel. */
+export async function saveGrades(
+  items: { activityId: string; studentId: string; raw: string }[],
+): Promise<{ ok: true } | { ok: false; error: string }> {
   const id = await teacherId();
-  const parsed = parseGradeInput(input.raw);
-  if (!parsed.ok) return parsed;
-  const activity = await prisma.activity.findFirst({
+  const course = { schoolYear: { teacherId: id } };
+  const activities = await prisma.activity.findMany({
     where: {
-      id: input.activityId,
-      subjectGradebook: {
-        trimester: { course: { schoolYear: { teacherId: id } } },
-      },
+      id: { in: items.map((item) => String(item.activityId)) },
+      subjectGradebook: { trimester: { course } },
     },
     include: { subjectGradebook: { include: { trimester: true } } },
   });
-  const student = await prisma.student.findFirst({
-    where: {
-      id: input.studentId,
-      course: { schoolYear: { teacherId: id } },
-    },
+  const students = await prisma.student.findMany({
+    where: { id: { in: items.map((item) => String(item.studentId)) }, course },
   });
-  if (
-    !activity ||
-    !student ||
-    activity.subjectGradebook.trimester.courseId !== student.courseId
-  ) {
-    return { ok: false, error: "No se pudo guardar la nota." };
+
+  const paths = new Set<string>();
+  const writes = [];
+  for (const item of items) {
+    const parsed = parseGradeInput(String(item.raw));
+    if (!parsed.ok) return parsed;
+    const activity = activities.find((a) => a.id === item.activityId);
+    const student = students.find((s) => s.id === item.studentId);
+    const trimester = activity?.subjectGradebook.trimester;
+    if (!activity || !student || trimester?.courseId !== student.courseId) {
+      return { ok: false, error: "No se pudo guardar la nota." };
+    }
+    paths.add(
+      `/cursos/${student.courseId}/trimestres/${trimester.number}/${activity.subjectGradebook.subjectCode}`,
+    );
+    // Se escribe con los ids ya verificados: `items` llega del cliente y podría
+    // traer un filtro de Prisma en lugar de un texto.
+    const cell = { activityId: activity.id, studentId: student.id };
+    writes.push(
+      parsed.value === null
+        ? prisma.grade.deleteMany({ where: cell })
+        : prisma.grade.upsert({
+            where: { activityId_studentId: cell },
+            create: { ...cell, value: parsed.value },
+            update: { value: parsed.value },
+          }),
+    );
   }
-  const path = `/cursos/${student.courseId}/trimestres/${activity.subjectGradebook.trimester.number}/${activity.subjectGradebook.subjectCode}`;
-  // Se escribe con los ids ya verificados: `input` llega del cliente y podría
-  // traer un filtro de Prisma en lugar de un texto.
-  if (parsed.value === null) {
-    await prisma.grade.deleteMany({
-      where: { activityId: activity.id, studentId: student.id },
-    });
-    revalidatePath(path);
-    return { ok: true };
-  }
-  await prisma.grade.upsert({
-    where: {
-      activityId_studentId: {
-        activityId: activity.id,
-        studentId: student.id,
-      },
-    },
-    create: {
-      activityId: activity.id,
-      studentId: student.id,
-      value: parsed.value,
-    },
-    update: { value: parsed.value },
-  });
-  revalidatePath(path);
+  await prisma.$transaction(writes);
+  for (const path of paths) revalidatePath(path);
   return { ok: true };
 }
 
