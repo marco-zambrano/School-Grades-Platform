@@ -264,6 +264,14 @@ export function suggestGrade(raw: string): string | null {
   return raw === "100" ? "10" : `${raw[0]},${raw.slice(1)}`;
 }
 
+/** Celdas copiadas de Excel: una línea por fila y un tabulador entre columnas. */
+export function parsePastedCells(text: string): string[][] {
+  return text
+    .replace(/\r?\n$/, "")
+    .split(/\r?\n/)
+    .map((row) => row.split("\t").map((cell) => cell.trim()));
+}
+
 export function summarizeStudent(
   activities: ActivityScore[],
   subnivel: Subnivel = "BASICA_MEDIA",

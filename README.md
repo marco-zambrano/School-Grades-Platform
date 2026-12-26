@@ -18,6 +18,7 @@ Cada fórmula del motor de cálculo reproduce una celda del libro original y est
 
 - **Cuentas de docente** con registro e inicio de sesión (Auth.js + contraseñas con bcrypt). Cada docente solo ve sus propios datos.
 - **Inicio que dice qué sigue:** cuántas notas faltan, en qué materia, y qué estudiantes necesitan apoyo.
+- **Dos formas de poner notas:** una por una, o en una lista como la de Excel que se llena con Enter y las flechas y acepta notas copiadas de Excel. Se recuerda la que prefiera cada docente.
 - **Notas pensadas para escribir rápido:** teclado de números en pantalla o del computador, promedio al instante, corrección de la coma olvidada (85 → 8,5), deshacer, guardado automático y aviso si falla la conexión.
 - **Años lectivos** con el encabezado institucional de los reportes (institución, código AMIE, distrito, director y jornada).
 - **Cursos y nóminas:** grado y paralelo, estudiantes uno por uno o pegando la lista completa.

@@ -1,13 +1,16 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { gradeToRaw } from "@/lib/grades";
 import { courseSubnivel } from "@/lib/reports";
 import { requireTeacher } from "@/lib/session";
 import {
   ACTIVITY_TYPES,
   courseShortTitle,
   isSubjectCode,
+  subjectName,
   trimesterInputs,
+  trimesterLabel,
 } from "@/lib/subjects";
 
 export type CourseLink = {
@@ -114,7 +117,7 @@ export function parseTrimester(value: unknown): number | null {
 
 const TYPE_ORDER: string[] = Object.values(ACTIVITY_TYPES);
 
-/** Datos comunes de “Poner notas” y del cuadro completo. */
+/** La materia de un curso propio con todas sus notas. */
 export async function getSubjectPage(params: {
   courseId: string;
   trimester: string;
@@ -145,6 +148,40 @@ export async function getSubjectPage(params: {
     subnivel,
     // Básica elemental no tiene refuerzo.
     activities: subnivel === "BASICA_MEDIA" ? activities : trimesterInputs(activities),
+  };
+}
+
+/** Lo que necesitan los dos modos de poner notas. */
+export async function getGradeEntry(
+  params: Parameters<typeof getSubjectPage>[0],
+  search: Record<string, string | string[] | undefined>,
+) {
+  const { user, subject, course, courseName, trimester, subnivel, activities } =
+    await getSubjectPage(params);
+  return {
+    courseId: course.id,
+    courseName,
+    props: {
+      courseHref: `/cursos/${course.id}?trimestre=${trimester}`,
+      gradesHref: `/cursos/${course.id}/trimestres/${trimester}/${subject.subjectCode}`,
+      gradebookId: subject.id,
+      subjectCode: subject.subjectCode,
+      subjectTitle: subjectName(subject.subjectCode),
+      place: `${courseName}, ${trimesterLabel(trimester)}`,
+      subnivel,
+      teacherName: user.name ?? "",
+      students: course.students.map(({ id, fullName }) => ({ id, fullName })),
+      activities: activities.map((activity) => ({
+        id: activity.id,
+        name: activity.name,
+        type: activity.type,
+        locked: activity.locked,
+        grades: Object.fromEntries(
+          activity.grades.map((grade) => [grade.studentId, gradeToRaw(grade.value)]),
+        ),
+      })),
+      startActivityId: activities.find((activity) => activity.id === search.actividad)?.id,
+    },
   };
 }
 

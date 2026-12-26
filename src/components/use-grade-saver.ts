@@ -1,9 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { saveGrade } from "@/app/actions";
+import { saveGrades } from "@/app/actions";
+import { parseGradeInput } from "@/lib/grades";
 
 export type GradeCell = { activityId: string; studentId: string };
+
+export type GradeActivity = {
+  id: string;
+  name: string;
+  type: string;
+  locked: boolean;
+  /** Notas guardadas por estudiante, ya con coma. */
+  grades: Record<string, string>;
+};
+
+export const isValidGrade = (raw: string) => parseGradeInput(raw).ok;
 
 const DELAY = 500;
 
@@ -13,7 +25,7 @@ export const cellKey = ({ activityId, studentId }: GradeCell) => `${activityId}:
  * Guarda las notas poco después de escribirlas. Lo pendiente se envía al salir
  * de la página y lo que falla queda a la vista para reintentarlo.
  */
-export function useGradeSaver() {
+function useGradeSaver() {
   const waiting = useRef(new Map<string, { cell: GradeCell; raw: string }>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [sending, setSending] = useState(0);
@@ -25,23 +37,24 @@ export function useGradeSaver() {
     const batch = [...waiting.current];
     waiting.current.clear();
     setHasWaiting(false);
-    for (const [key, item] of batch) {
-      setSending((n) => n + 1);
-      saveGrade({ ...item.cell, raw: item.raw })
-        .then(
-          (result) => result.ok,
-          () => false,
-        )
-        .then((ok) => {
-          setSending((n) => n - 1);
-          setFailed((current) => {
-            const next = { ...current };
+    if (batch.length === 0) return;
+    setSending((n) => n + 1);
+    saveGrades(batch.map(([, item]) => ({ ...item.cell, raw: item.raw })))
+      .then(
+        (result) => result.ok,
+        () => false,
+      )
+      .then((ok) => {
+        setSending((n) => n - 1);
+        setFailed((current) => {
+          const next = { ...current };
+          for (const [key, item] of batch) {
             if (ok) delete next[key];
             else next[key] = item;
-            return next;
-          });
+          }
+          return next;
         });
-    }
+      });
   }, []);
 
   const queue = useCallback(
@@ -74,4 +87,30 @@ export function useGradeSaver() {
   }, [unsaved, flush]);
 
   return { queue, retry, busy: hasWaiting || sending > 0, failedCount };
+}
+
+/** Lo escrito en esta visita, encima de lo que ya estaba guardado. */
+export function useGradeEdits() {
+  const { queue, retry, busy, failedCount } = useGradeSaver();
+  const [edits, setEdits] = useState<Record<string, string>>({});
+
+  const rawOf = (activity: GradeActivity, studentId: string) =>
+    edits[cellKey({ activityId: activity.id, studentId })] ?? activity.grades[studentId] ?? "";
+
+  function store(cell: GradeCell, next: string, previous = "") {
+    setEdits((current) => ({ ...current, [cellKey(cell)]: next }));
+    // Al pasar de "8" a "85" pudo guardarse el 8: vuelve a quedar la nota anterior.
+    queue(cell, isValidGrade(next) ? next : isValidGrade(previous) ? previous : "");
+  }
+
+  function saveText(wrong: number) {
+    if (busy) return "Guardando…";
+    if (failedCount > 0) return "Hay notas sin guardar.";
+    if (wrong > 0) return `Falta corregir ${wrong}.`;
+    return Object.keys(edits).length > 0
+      ? "Todo quedó guardado."
+      : "Se guardan solas mientras escribe.";
+  }
+
+  return { rawOf, store, saveText, retry, failedCount };
 }
