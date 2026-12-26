@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
   title: "Libreta de notas",
@@ -9,24 +12,25 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fafaf9" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0b0c" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
   ],
 };
 
-/** Fija el tema guardado antes del primer pintado para evitar un parpadeo. */
-const themeBootstrap = `try {
-  var t = localStorage.getItem('theme');
-  if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+/** Aplica el tema y el tamaño de letra antes del primer pintado, sin parpadeo. */
+const preferencesBootstrap = `try {
+  var root = document.documentElement, theme = localStorage.getItem('theme');
+  if (theme === 'light' || theme === 'dark') root.setAttribute('data-theme', theme);
+  if (localStorage.getItem('letter') === 'big') root.setAttribute('data-letter', 'big');
 } catch {}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className="h-full antialiased" suppressHydrationWarning>
+    <html lang="es" className={`${inter.variable} antialiased`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
+        <script dangerouslySetInnerHTML={{ __html: preferencesBootstrap }} />
       </head>
-      <body className="min-h-full font-sans">{children}</body>
+      <body className="font-sans">{children}</body>
     </html>
   );
 }

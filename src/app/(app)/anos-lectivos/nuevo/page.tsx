@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { SchoolYearForm } from "@/components/course-forms";
-import { Card, Page, PageHeader } from "@/components/ui";
+import { BackLink, Page, PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -8,16 +8,15 @@ export default async function NewSchoolYearPage() {
   await connection();
   return (
     <Page>
-      <div className="mx-auto max-w-xl">
-        <PageHeader
-          title="Nuevo año lectivo"
-          subtitle="El período en el que organizará sus cursos y sus libretas."
-          backHref="/"
-          backLabel="Mis cursos"
-        />
-        <Card className="p-5 sm:p-6">
-          <SchoolYearForm />
-        </Card>
+      <div className="-mb-4 -ml-2">
+        <BackLink href="/cursos/nuevo">Volver a crear un curso</BackLink>
+      </div>
+      <PageHeader
+        title="Crear un año lectivo"
+        subtitle="Estos datos encabezan y firman las libretas de todos los cursos del año."
+      />
+      <div className="max-w-2xl">
+        <SchoolYearForm />
       </div>
     </Page>
   );

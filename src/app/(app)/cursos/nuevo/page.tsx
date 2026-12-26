@@ -1,10 +1,17 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { CourseForm } from "@/components/course-forms";
-import { ButtonLink, Card, EmptyState, Page, PageHeader } from "@/components/ui";
+import { Page, PageHeader } from "@/components/ui";
 import { prisma } from "@/lib/prisma";
 import { requireTeacher } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
+
+/** De abril en adelante ya se prepara el año que empieza. */
+function suggestedYear(today: Date) {
+  const start = today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
+  return `${start}-${start + 1}`;
+}
 
 export default async function NewCoursePage() {
   await connection();
@@ -17,28 +24,14 @@ export default async function NewCoursePage() {
 
   return (
     <Page>
-      <div className="mx-auto max-w-xl">
-        <PageHeader
-          title="Nuevo curso"
-          subtitle="Al crearlo se preparan los tres trimestres con sus siete materias."
-          backHref="/"
-          backLabel="Mis cursos"
-        />
-        {years.length === 0 ? (
-          <EmptyState
-            title="Primero cree un año lectivo"
-            description="Los cursos se organizan dentro de un año lectivo."
-          >
-            <ButtonLink href="/anos-lectivos/nuevo" variant="primary">
-              Crear año lectivo
-            </ButtonLink>
-          </EmptyState>
-        ) : (
-          <Card className="p-5 sm:p-6">
-            <CourseForm years={years} />
-          </Card>
-        )}
-      </div>
+      <PageHeader title="Crear un curso" />
+      <CourseForm years={years} suggestedYear={suggestedYear(new Date())} />
+      <p className="text-soft">
+        ¿Quiere llenar primero los datos de la escuela?{" "}
+        <Link href="/anos-lectivos/nuevo" className="font-medium text-ink underline underline-offset-4">
+          Crear solo el año lectivo
+        </Link>
+      </p>
     </Page>
   );
 }

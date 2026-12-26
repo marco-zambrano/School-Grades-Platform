@@ -1,9 +1,6 @@
 import { connection } from "next/server";
-import {
-  CourseSettingsForm,
-  SchoolYearSettingsForm,
-} from "@/components/course-forms";
-import { Card, Page, PageHeader, SectionHeading } from "@/components/ui";
+import { CourseSettingsForm, SchoolYearSettingsForm } from "@/components/course-forms";
+import { Page, PageHeader, SectionHeading } from "@/components/ui";
 import { getOwnedCourse } from "@/lib/queries";
 import { requireTeacher } from "@/lib/session";
 import { courseTitle } from "@/lib/subjects";
@@ -17,55 +14,44 @@ export default async function CourseSettingsPage({
   await connection();
   const user = await requireTeacher();
   const course = await getOwnedCourse(user.id, courseId);
+  const { schoolYear } = course;
 
   return (
     <Page>
       <PageHeader
         title="Ajustes del curso"
-        subtitle={courseTitle(
-          course.gradeLabel,
-          course.parallel,
-          course.schoolYear.label,
-        )}
-        backHref={`/cursos/${courseId}`}
-        backLabel="Volver al curso"
+        subtitle={courseTitle(course.gradeLabel, course.parallel, schoolYear.label)}
       />
-
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid max-w-6xl gap-12 xl:grid-cols-2 xl:gap-16">
         <section>
           <SectionHeading
-            title="Curso"
-            description="El grado decide el subnivel y, con él, la fórmula del promedio."
+            title="Grado y paralelo"
+            description="El grado decide cómo se calcula el promedio."
           />
-          <Card className="p-5 sm:p-6">
-            <CourseSettingsForm
-              course={{
-                id: course.id,
-                gradeLabel: course.gradeLabel,
-                parallel: course.parallel,
-              }}
-            />
-          </Card>
+          <CourseSettingsForm
+            course={{
+              id: course.id,
+              gradeLabel: course.gradeLabel,
+              parallel: course.parallel,
+            }}
+          />
         </section>
-
         <section>
           <SectionHeading
-            title="Año lectivo"
+            title="Año lectivo y escuela"
             description="Estos datos encabezan y firman las libretas de todos los cursos del año."
           />
-          <Card className="p-5 sm:p-6">
-            <SchoolYearSettingsForm
-              year={{
-                id: course.schoolYear.id,
-                label: course.schoolYear.label,
-                institutionName: course.schoolYear.institutionName,
-                amieCode: course.schoolYear.amieCode,
-                district: course.schoolYear.district,
-                principalName: course.schoolYear.principalName,
-                jornada: course.schoolYear.jornada,
-              }}
-            />
-          </Card>
+          <SchoolYearSettingsForm
+            year={{
+              id: schoolYear.id,
+              label: schoolYear.label,
+              institutionName: schoolYear.institutionName,
+              amieCode: schoolYear.amieCode,
+              district: schoolYear.district,
+              principalName: schoolYear.principalName,
+              jornada: schoolYear.jornada,
+            }}
+          />
         </section>
       </div>
     </Page>

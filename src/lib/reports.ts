@@ -8,7 +8,6 @@ import {
   computeSubjectAverage,
   computeTrimesterAverage,
   diasAsistidos,
-  equivalenciaFromLetter,
   letterEquivalencia,
   letterFromScore,
   reportEquivalencia,
@@ -98,7 +97,7 @@ export type StudentReport = {
   };
 };
 
-function courseSubnivel(value: string): Subnivel {
+export function courseSubnivel(value: string): Subnivel {
   return isSubnivel(value) ? value : "BASICA_MEDIA";
 }
 
@@ -121,7 +120,7 @@ const courseInclude = {
   },
 } as const;
 
-type LoadedCourse = Awaited<ReturnType<typeof loadCourse>>;
+export type LoadedCourse = Awaited<ReturnType<typeof loadCourse>>;
 
 export async function loadCourse(teacherId: string, courseId: string) {
   const course = await prisma.course.findFirst({
@@ -244,14 +243,11 @@ function buildTrimester(
   };
 }
 
-export async function getStudentReport(
-  teacherId: string,
-  courseId: string,
-  studentId: string,
-): Promise<StudentReport> {
-  const course = await loadCourse(teacherId, courseId);
-  const student = course.students.find((s) => s.id === studentId);
-  if (!student) notFound();
+/** Informe de un estudiante a partir del curso ya cargado. */
+export function buildStudentReport(
+  course: LoadedCourse,
+  student: { id: string; fullName: string },
+): StudentReport {
   const subnivel = courseSubnivel(course.subnivel);
 
   const trimesters = TRIMESTERS.map((number) =>
@@ -355,5 +351,3 @@ export async function getCourseConsolidated(
     rows,
   };
 }
-
-export { equivalenciaFromLetter };
