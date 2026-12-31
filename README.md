@@ -1,5 +1,7 @@
 # Libreta Docente — Gestión de calificaciones y libretas para escuelas
 
+![Portada de Libreta Docente: el nombre sobre una tabla de notas](docs/portada.webp)
+
 Aplicación web para docentes de educación básica que reemplaza el libro de Excel de calificaciones: registra notas por trimestre y materia, calcula promedios con las fórmulas oficiales, lleva asistencia y acompañamiento integral, **imprime las libretas** de cada estudiante y **exporta todo a Excel**.
 
 Cada fórmula del motor de cálculo reproduce una celda del libro original y está probada con tests, de modo que los resultados se pueden auditar contra la hoja de cálculo del docente.
